@@ -1,0 +1,165 @@
+{
+  "site_url": "https://aliadosgaming.duckdns.org:8888",
+  "connect": "connect aliadosgaming.duckdns.org:27015; password presencial2026",
+  "updated_at": "2026-11-26T12:59:05-0300",
+  "total": 7,
+  "ultima_atualizacao": {
+    "id": 7,
+    "date": "2026-11-26",
+    "category": "Servidor",
+    "title": "Friendly Fire estilo FACEIT (Somente HE e Molotov/Incendiária)",
+    "summary": "Corrigido o fogo amigo no modo Competitivo (MatchZy) para funcionar igual à FACEIT: apenas explosão de HE e fogo de Molotov/Incendiária causam dano em colegas de time. Tiros, faca, Zeus e impacto direto de granada não tiram vida, não gastam colete e não causam lentidão (tagging).",
+    "format_info": "Competitivo / Mix (MatchZy): Tiros, Faca, Zeus e bonk de granada em amigos = 0 dano, 0 colete e 0 lentidão • HE em amigos = 85% do dano • Molotov/Incendiária em amigos = 40% do dano • Auto-dano (sua própria HE/Molotov) = 100% normal.",
+    "commands": [],
+    "highlights": [
+      "Plugin UtilityFriendlyFire atualizado para v2.0.0 usando hook pré-dano nativo (OnEntityTakeDamagePre), cancelando o golpe antes da engine descontar HP, colete/capacete ou aplicar lentidão (tagging).",
+      "Faca (botão esquerdo e direito) e Zeus em amigos não tiram mais colete nem dão slow.",
+      "HE (explosão) e Molotov/Incendiária mantêm o dano tático em amigos, igual ao padrão competitivo da FACEIT.",
+      "Regras garantidas em MatchZy/live.cfg, MatchZy/live_override.cfg e MatchZy/live_wingman.cfg."
+    ]
+  },
+  "atualizacoes": [
+    {
+      "id": 7,
+      "date": "2026-11-26",
+      "category": "Servidor",
+      "title": "Friendly Fire estilo FACEIT (Somente HE e Molotov/Incendiária)",
+      "summary": "Corrigido o fogo amigo no modo Competitivo (MatchZy) para funcionar igual à FACEIT: apenas explosão de HE e fogo de Molotov/Incendiária causam dano em colegas de time. Tiros, faca, Zeus e impacto direto de granada não tiram vida, não gastam colete e não causam lentidão (tagging).",
+      "format_info": "Competitivo / Mix (MatchZy): Tiros, Faca, Zeus e bonk de granada em amigos = 0 dano, 0 colete e 0 lentidão • HE em amigos = 85% do dano • Molotov/Incendiária em amigos = 40% do dano • Auto-dano (sua própria HE/Molotov) = 100% normal.",
+      "commands": [],
+      "highlights": [
+        "Plugin UtilityFriendlyFire atualizado para v2.0.0 usando hook pré-dano nativo (OnEntityTakeDamagePre), cancelando o golpe antes da engine descontar HP, colete/capacete ou aplicar lentidão (tagging).",
+        "Faca (botão esquerdo e direito) e Zeus em amigos não tiram mais colete nem dão slow.",
+        "HE (explosão) e Molotov/Incendiária mantêm o dano tático em amigos, igual ao padrão competitivo da FACEIT.",
+        "Regras garantidas em MatchZy/live.cfg, MatchZy/live_override.cfg e MatchZy/live_wingman.cfg."
+      ]
+    },
+    {
+      "id": 6,
+      "date": "2026-11-26",
+      "category": "Servidor",
+      "title": "Retake com Compra Livre (Menu B em 5s), Troca de Modo para Todos & CS2 1.42.0.1",
+      "summary": "Servidor atualizado para o CS2 1.42.0.1 com CounterStrikeSharp v1.0.381. Agora qualquer jogador pode alternar entre Retake e Mix/MatchZy, e no Retake basta apertar B para comprar qualquer arma nos primeiros 5 segundos do round, sem precisar digitar !guns.",
+      "format_info": "Modo Retake: todos nascem armados (AK-47/M4A1-S + Deagle + Colete/Capacete + Kit + Granada) com dinheiro máximo ($65.535) • Menu de compra (B) liberado em qualquer lugar do mapa por 5 segundos no início de cada round • Ao voltar para !mix / !matchzy, o tempo de compra volta automaticamente para 20s e regras competitivas normais.",
+      "commands": [
+        {
+          "cmd": "!retake [mapa]",
+          "desc": "Liberado para TODOS os jogadores: ativa o modo Retake no mapa escolhido (ex.: !retake mirage, !retake inferno)."
+        },
+        {
+          "cmd": "!mix [mapa]",
+          "desc": "Liberado para TODOS os jogadores: volta o servidor para o modo Mix / Competitivo (MatchZy). Também funciona com !matchzy [mapa]."
+        },
+        {
+          "cmd": "!modo",
+          "desc": "Mostra qual modo está ativo no momento (MatchZy ou Retake)."
+        },
+        {
+          "cmd": "Tecla B (Menu de Compra)",
+          "desc": "No modo Retake: compre qualquer arma (AWP, M4A4, M4A1-S, AK-47, Scout, SMGs, pistolas e granadas) em qualquer lugar do mapa durante os primeiros 5 segundos do round — não precisa mais usar !guns."
+        }
+      ],
+      "highlights": [
+        "Atualização para o patch CS2 1.42.0.1 com CounterStrikeSharp v1.0.381 corrigindo crash na inicialização.",
+        "Troca de modo (!retake, !mix, !matchzy) liberada para todos os jogadores — não exige mais permissão de admin.",
+        "Retake sem bloqueio de armas e sem iniciar desarmado: compra livre pelo menu B por 5 segundos no início de cada round (apenas no Retake).",
+        "VAC desativado no servidor (-insecure)."
+      ]
+    },
+    {
+      "id": 5,
+      "date": "2026-11-25",
+      "category": "Site",
+      "title": "Novo Menu Lateral (Recolher/Esconder), Trocar/Sair de Perfil & Aba Novidades",
+      "summary": "O menu agora fica em uma barra lateral esquerda que pode ser recolhida (modo ícones) ou escondida por completo, além de botões rápidos para trocar de jogador ou sair do perfil e a nova aba Novidades sincronizada com o bot do WhatsApp.",
+      "format_info": "Use ◀ na lateral para recolher o menu para ícones, ✕ para esconder o menu inteiro em tela cheia, e ☰ Menu no topo para reabrir quando quiser.",
+      "commands": [],
+      "highlights": [
+        "Escolha qual perfil de jogador deseja iniciar ao entrar no site.",
+        "Botões 🔄 Trocar e 🚪 Sair sempre disponíveis na barra lateral e no topo.",
+        "Todas as atualizações publicadas no site sincronizam automaticamente com o arquivo atu_aliados.json do bot do WhatsApp."
+      ]
+    },
+    {
+      "id": 4,
+      "date": "2026-11-25",
+      "category": "Servidor",
+      "title": "Novo Modo Retake + Alternador de Modos (ModeSwitcher)",
+      "summary": "Agora o servidor alterna sem conflitos entre o modo Mix Competitivo (MatchZy) e o modo Retake com alocador de armas e Instadefuse automático.",
+      "format_info": "Até 9 jogadores simultâneos • Proporção balanceada (~45% TR / 55% CT) • Bomba plantada automaticamente no bombsite anunciado na tela • Scramble automático dos times a cada 5 rounds • Instadefuse ativo quando não há TRs vivos e há tempo de defuse.",
+      "commands": [
+        {
+          "cmd": "!modo",
+          "desc": "Mostra qual modo está ativo agora no servidor (MatchZy ou Retake) — todos os jogadores."
+        },
+        {
+          "cmd": "!guns",
+          "desc": "No modo Retake: escolhe suas armas preferidas de CT e TR (Rifles, Pistols, Deagle, etc.)."
+        },
+        {
+          "cmd": "!awp",
+          "desc": "No modo Retake: ativa ou desativa a preferência para receber AWP nos rounds."
+        },
+        {
+          "cmd": "!retake [mapa]",
+          "desc": "(Admin) Ativa o modo Retake e carrega o mapa escolhido. Ex.: !retake mirage, !retake inferno, !retake dust2."
+        },
+        {
+          "cmd": "!mix [mapa]",
+          "desc": "(Admin) Volta o servidor para o modo Mix / Competitivo (MatchZy). Também funciona com !matchzy [mapa]."
+        }
+      ],
+      "highlights": [
+        "Atalhos rápidos de mapas aceitos: mirage, dust2, inferno, nuke, overpass, ancient, anubis, vertigo, train, cache e cbble.",
+        "Ao trocar para Retake, o MatchZy é descarregado automaticamente para não registrar estatísticas de Retake no ranking de Mix."
+      ]
+    },
+    {
+      "id": 3,
+      "date": "2026-11-23",
+      "category": "Campeonato",
+      "title": "Módulo de Campeonatos, Chaveamento Automático & Troféus Presenciais",
+      "summary": "Lançada a aba Campeonatos com agendamento de eventos, tabela de classificação automática, chaveamento visual (brackets) e Hall da Fama do IEM SAINT WHITE (2022–2026).",
+      "format_info": "Suporte a 3 formatos: Liga Simples (Todos contra Todos + Final MD1/MD3), 2 Grupos + Play-in Olímpico + Semis + Final (Presencial), e Eliminação Dupla (Upper/Lower). Pontuação: 3 pts Vitória / 1 pt Empate / 0 Derrota. Desempate: Pontos → Saldo de Rounds → Confronto Direto.",
+      "commands": [],
+      "highlights": [
+        "Partidas jogadas no servidor na data do campeonato são vinculadas automaticamente pelo MatchZy.",
+        "Regra de Troféus: apenas títulos de campeonatos Presenciais somam o ícone de troféu (🏆 N) ao lado do nickname no site.",
+        "Todas as 5 edições presenciais do IEM SAINT WHITE (2022–2026) já estão registradas no histórico permanente."
+      ]
+    },
+    {
+      "id": 2,
+      "date": "2026-11-22",
+      "category": "Site",
+      "title": "Ranking FACEIT (0–10), Foguinho de Sequência, Zoeira & Comparador em Cards",
+      "summary": "Novo visual oficial com a logo da ALIADOS GAMING, classificação por ELO estilo FACEIT (Leveis 0 a 10), comparador frente a frente em cards e histórico com miniaturas dos mapas.",
+      "format_info": "Todos os jogadores iniciam em 1000 ELO (Level 4) e evoluem até o Level 10 (2001+ ELO) com base em vitórias/derrotas (±25) + ajuste de performance individual (ADR e K/D).",
+      "commands": [],
+      "highlights": [
+        "🔥 Foguinho automático na frente do nome de quem acumular 3 ou mais vitórias seguidas.",
+        "🤡 Aba Zoeira com os 5 Melhores (Monstros do Server) e os 5 Piores (Mural da Vergonha).",
+        "📋 Histórico de partidas com miniatura de cada mapa, destaque de ★ MVP e botão + Detalhado por jogador no scoreboard.",
+        "👤 No Meu Perfil e no Comparar, agora é possível alternar entre Dados Gerais e Última Partida."
+      ]
+    },
+    {
+      "id": 1,
+      "date": "2026-11-22",
+      "category": "Servidor",
+      "title": "Skins Atualizadas (InventorySimulator v3.8.3) & Endereço Fixo HTTPS",
+      "summary": "Servidor atualizado com Metamod, CounterStrikeSharp v1.0.380, InventorySimulator v3.8.3 e domínio fixo DuckDNS com HTTPS válido.",
+      "format_info": "O endereço do servidor e do painel não muda mais mesmo quando o IP da internet troca (atualização automática a cada 5 minutos).",
+      "commands": [
+        {
+          "cmd": "connect aliadosgaming.duckdns.org:27015; password presencial2026",
+          "desc": "Comando fixo para entrar direto no servidor pelo console do CS2."
+        }
+      ],
+      "highlights": [
+        "Configure facas, luvas, skins e agentes em https://inventory.cstrike.app (atalho 🎨 Skins no menu).",
+        "Site acessível de qualquer lugar com cadeado HTTPS em https://aliadosgaming.duckdns.org:8888 (suporta criar atalho com a logo oficial)."
+      ]
+    }
+  ]
+}

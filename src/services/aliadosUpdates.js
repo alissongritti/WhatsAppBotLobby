@@ -1,8 +1,10 @@
 const fs = require("fs");
+const path = require("path");
 const { getDb } = require("../database");
 
 const JSON_PATH =
-  process.env.ALIADOS_JSON_PATH || "/caminho/do/site/atu_aliados.json";
+  process.env.ALIADOS_JSON_PATH ||
+  path.join(__dirname, "..", "utils", "atu_aliados.json");
 const GRUPO_ALIADOS_ID =
   process.env.GRUPO_ALIADOS_ID || "SEU_GRUPO_ALIADOS@g.us";
 
