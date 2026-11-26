@@ -5,6 +5,7 @@ const miscCmd = require("./misc");
 const hltvCmd = require("./hltvCmd");
 const ownerCmd = require("./ownerCommands");
 const grupoService = require("../services/grupoService");
+const { responderComandoAliados } = require("../services/aliadosUpdates");
 
 const COMMAND_MAP = {
   "!lobby": lobbyCmd.criarLobby,
@@ -29,6 +30,7 @@ const COMMAND_MAP = {
   "!resultadosbr": hltvCmd.listarResultadosBR,
   "!novidades": hltvCmd.listarNovidades,
   "!atualizarjogos": hltvCmd.atualizarJogosAdmin,
+  "!aliados": responderComandoAliados,
 };
 
 // Comandos exclusivos do owner no privado

@@ -8,6 +8,7 @@ const {
   autorizarGrupo,
 } = require("./services/grupoService");
 const { ehSuperAdmin } = require("./services/adminService");
+const { iniciarMonitoramentoAliados } = require("./services/aliadosUpdates");
 
 const ADMIN_WA_ID = process.env.ADMIN_WA_ID;
 
@@ -23,9 +24,11 @@ function getClient() {
 function initBot() {
   client = new Client({
     authStrategy: new LocalAuth(),
+    authTimeoutMs: 120000,
     puppeteer: {
-      protocolTimeout: 60000,
-      headless: true,
+      headless: "new",
+      protocolTimeout: 180000,
+      bypassCSP: true,
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
@@ -33,8 +36,11 @@ function initBot() {
         "--disable-gpu",
         "--no-first-run",
         "--no-zygote",
-        "--single-process", // Reduz consumo excessivo de memória na VPS
+        "--disable-extensions",
+        "--disable-component-update",
       ],
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     },
   });
 
@@ -43,10 +49,28 @@ function initBot() {
     qrcode.generate(qr, { small: true });
   });
 
+  // ─── EVENTOS DE MONITORAMENTO DE SESSÃO ─────────────────────────────────────
+  client.on("authenticated", () => {
+    console.log("🔐 Autenticado com sucesso! Sincronizando mensagens...");
+  });
+
+  client.on("auth_failure", (msg) => {
+    console.error("❌ Falha na autenticação do WhatsApp Web:", msg);
+  });
+
+  client.on("loading_screen", (percent, message) => {
+    console.log(`⏳ Carregando WhatsApp Web: ${percent}% - ${message}`);
+  });
+
+  client.on("disconnected", (reason) => {
+    console.warn("⚠️ Bot desconectado:", reason);
+  });
+
   client.on("ready", () => {
     console.log("✅ Bot tá ON e pronto pro jogo!");
     iniciarCronJobs(client);
     console.log("⏰ Alarme da Hora H ativado com sucesso!");
+    iniciarMonitoramentoAliados(client);
   });
 
   client.on("message", async (msg) => {
@@ -169,5 +193,23 @@ function initBot() {
 
   client.initialize();
 }
+async function shutdown(signal) {
+  console.log(
+    `\n🛑 Recebido ${signal}. Encerrando WhatsApp Web graciosamente...`,
+  );
+  try {
+    if (client) {
+      await client.destroy();
+      console.log("✅ Cliente destruído com sucesso.");
+    }
+  } catch (err) {
+    console.error("⚠️ Erro ao destruir cliente:", err.message);
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 module.exports = { initBot, getClient };
