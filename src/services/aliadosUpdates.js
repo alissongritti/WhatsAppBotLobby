@@ -1,5 +1,5 @@
 const fs = require("fs");
-const db = require("../database");
+const { getDb } = require("../database");
 
 const JSON_PATH =
   process.env.ALIADOS_JSON_PATH || "/caminho/do/site/atu_aliados.json";
@@ -52,57 +52,60 @@ function lerJsonAliados() {
   }
 }
 
-function iniciarMonitoramentoAliados(client) {
-  db.run(
-    `CREATE TABLE IF NOT EXISTS bot_config (chave TEXT PRIMARY KEY, valor TEXT)`,
-  );
+async function iniciarMonitoramentoAliados(client) {
+  try {
+    const db = getDb();
+    await db.exec(
+      `CREATE TABLE IF NOT EXISTS bot_config (chave TEXT PRIMARY KEY, valor TEXT)`,
+    );
+  } catch (err) {
+    console.error("❌ Erro ao inicializar tabela bot_config:", err);
+    return;
+  }
 
-  setInterval(
-    () => {
+  setInterval(async () => {
+    try {
       const dados = lerJsonAliados();
       if (!dados || !dados.ultima_atualizacao) return;
 
+      const db = getDb();
       const idAtual = String(dados.ultima_atualizacao.id);
-
-      db.get(
+      const row = await db.get(
         `SELECT valor FROM bot_config WHERE chave = 'ultimo_id_aliados'`,
-        async (err, row) => {
-          if (err) return console.error(err);
-
-          const idSalvo = row ? row.valor : null;
-
-          if (!idSalvo) {
-            db.run(
-              `INSERT OR REPLACE INTO bot_config (chave, valor) VALUES ('ultimo_id_aliados', ?)`,
-              [idAtual],
-            );
-            return;
-          }
-
-          if (idAtual !== idSalvo) {
-            console.log(
-              `🆕 Nova atualização do Aliados detectada (ID #${idAtual})! Enviando no grupo...`,
-            );
-            const mensagem = formatarMensagemAliados(dados, true);
-
-            try {
-              await client.sendMessage(GRUPO_ALIADOS_ID, mensagem);
-              db.run(
-                `UPDATE bot_config SET valor = ? WHERE chave = 'ultimo_id_aliados'`,
-                [idAtual],
-              );
-            } catch (sendErr) {
-              console.error(
-                "❌ Erro ao enviar update do Aliados no WhatsApp:",
-                sendErr,
-              );
-            }
-          }
-        },
       );
-    },
-    2 * 60 * 1000,
-  );
+      const idSalvo = row ? row.valor : null;
+
+      if (!idSalvo) {
+        await db.run(
+          `INSERT OR REPLACE INTO bot_config (chave, valor) VALUES ('ultimo_id_aliados', ?)`,
+          [idAtual],
+        );
+        return;
+      }
+
+      if (idAtual !== idSalvo) {
+        console.log(
+          `🆕 Nova atualização do Aliados detectada (ID #${idAtual})! Enviando no grupo...`,
+        );
+        const mensagem = formatarMensagemAliados(dados, true);
+
+        try {
+          await client.sendMessage(GRUPO_ALIADOS_ID, mensagem);
+          await db.run(
+            `UPDATE bot_config SET valor = ? WHERE chave = 'ultimo_id_aliados'`,
+            [idAtual],
+          );
+        } catch (sendErr) {
+          console.error(
+            "❌ Erro ao enviar update do Aliados no WhatsApp:",
+            sendErr,
+          );
+        }
+      }
+    } catch (err) {
+      console.error("❌ Erro no monitoramento do Aliados:", err);
+    }
+  }, 2 * 60 * 1000);
 }
 
 async function responderComandoAliados({ msg }) {
