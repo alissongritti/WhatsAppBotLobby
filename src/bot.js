@@ -142,8 +142,10 @@ function initBot() {
         if (ADMIN_WA_ID && !gruposJaNotificados.has(groupId)) {
           gruposJaNotificados.add(groupId);
           try {
-            // Usa o JID de envio para notificar na DM do Admin
-            const adminDestination = "5512997526116@c.us";
+            // Usa o ADMIN_WA_ID configurado no .env para notificar na DM do Admin
+            const adminDestination = ADMIN_WA_ID.includes("@")
+              ? ADMIN_WA_ID
+              : `${ADMIN_WA_ID}@c.us`;
 
             await client.sendMessage(
               adminDestination,

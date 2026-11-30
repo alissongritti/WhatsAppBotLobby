@@ -71,6 +71,14 @@ async function removerJogadorPartida(partidaId, jogadorId) {
   );
 }
 
+async function substituirJogador(registroId, novoJogadorId) {
+  const db = getDb();
+  await db.run(
+    "UPDATE jogadores_partida SET jogador_id = ?, is_complete = 0, nick_complete = NULL WHERE id = ?",
+    [novoJogadorId, registroId],
+  );
+}
+
 async function getRegistroJogador(partidaId, jogadorId) {
   const db = getDb();
   return db.get(
@@ -187,6 +195,7 @@ module.exports = {
   removerCompleteMaisRecente,
   removerJogador,
   removerJogadorPartida,
+  substituirJogador,
   getRegistroJogador,
   getParticipantes,
   getTitulares,

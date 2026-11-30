@@ -87,6 +87,7 @@ async function comandos({ chat }) {
     "👤 *Interação:*",
     "*!eu* - Entra na lista.",
     "*!sair* - Sai da lista.",
+    "*!passarvaga @jogador* - Passa sua vaga de titular.",
     "*!status* - Mostra as listas atuais.",
     "*!nick [nome]* - Muda seu nome.",
     "*!silenciar* - Não receberá notificações.",

@@ -1,5 +1,4 @@
 const { getDb } = require("../database");
-const { dataDeHoje } = require("../utils/timeParser");
 
 async function getPartidasAbertas(groupId) {
   const db = getDb();
@@ -170,12 +169,25 @@ async function getTitularesComId(partidaId) {
 }
 
 /**
- * Converte "DD/MM" para um objeto Date no ano corrente.
- * NÃO faz virada de ano — se passou, passou.
+ * Converte "DD/MM" para um objeto Date tratando virada de ano
+ * com base em uma data de referência (janela de ±6 meses).
  */
-function ddmmParaDate(ddmm) {
+function ddmmParaDate(ddmm, referencia = new Date()) {
+  if (!ddmm || typeof ddmm !== "string" || !ddmm.includes("/")) return null;
   const [dia, mes] = ddmm.split("/").map(Number);
-  const ano = new Date().getFullYear();
+  if (isNaN(dia) || isNaN(mes)) return null;
+
+  const mesRef = referencia.getMonth() + 1;
+  let ano = referencia.getFullYear();
+
+  if (mesRef - mes > 6) {
+    // Ex: estamos em dezembro (12) e a partida é janeiro (1) → próximo ano
+    ano += 1;
+  } else if (mes - mesRef > 6) {
+    // Ex: estamos em janeiro (1) e a partida era dezembro (12) → ano anterior
+    ano -= 1;
+  }
+
   return new Date(ano, mes - 1, dia);
 }
 
@@ -183,20 +195,23 @@ function ddmmParaDate(ddmm) {
  * Vassoura: cancela lobbies abertas cujo dia/horário já passou.
  *
  * Regras:
+ * - Sem data_partida válida → cancela se sem horário ou horário já passou
  * - data_partida < hoje (dia anterior) → cancela sempre
  * - data_partida = hoje + horario já passou → cancela
  * - data_partida > hoje → preserva (agendada futura)
  */
-async function limparPartidasEsquecidas() {
+async function limparPartidasEsquecidas(agora = new Date()) {
   const db = getDb();
-  const hoje = dataDeHoje(); // "DD/MM"
-  const agora = new Date();
   const horaAtual =
     agora.getHours().toString().padStart(2, "0") +
     ":" +
     agora.getMinutes().toString().padStart(2, "0");
 
-  const hojeDate = ddmmParaDate(hoje);
+  const hojeDate = new Date(
+    agora.getFullYear(),
+    agora.getMonth(),
+    agora.getDate(),
+  );
 
   const partidasAtivas = await db.all(
     "SELECT id, data_partida, horario FROM partidas WHERE status = 'ABERTA'",
@@ -205,7 +220,14 @@ async function limparPartidasEsquecidas() {
   const idsParaCancelar = [];
 
   for (const p of partidasAtivas) {
-    const dataPartidaDate = ddmmParaDate(p.data_partida);
+    const dataPartidaDate = ddmmParaDate(p.data_partida, agora);
+
+    if (!dataPartidaDate) {
+      if (!p.horario || p.horario < horaAtual) {
+        idsParaCancelar.push(p.id);
+      }
+      continue;
+    }
 
     if (dataPartidaDate < hojeDate) {
       // Dia anterior — cancela independente do horário

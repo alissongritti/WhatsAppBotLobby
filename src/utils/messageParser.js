@@ -29,6 +29,8 @@ const COMMAND_ALIASES = {
   "!notificar": "!notificar",
   "!kick": "!kick",
   "!complete": "!complete",
+  "!passarvaga": "!passarvaga",
+  "!cedervaga": "!passarvaga",
   "!discord": "!discord",
   "!setdiscord": "!setdiscord",
   "!jogos": "!jogos",
@@ -54,7 +56,11 @@ async function parseMessage(msg, chat) {
 
   const aliasEncontrado = Object.keys(COMMAND_ALIASES)
     .sort((a, b) => b.length - a.length) // mais longos primeiro
-    .find((alias) => textoLower.startsWith(alias));
+    .find((alias) => {
+      if (!textoLower.startsWith(alias)) return false;
+      const proximoChar = textoLower.charAt(alias.length);
+      return proximoChar === "" || /\s/.test(proximoChar);
+    });
   if (!aliasEncontrado) return null;
 
   const comando = COMMAND_ALIASES[aliasEncontrado];

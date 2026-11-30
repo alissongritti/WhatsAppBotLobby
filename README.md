@@ -12,7 +12,7 @@
 ![Gemini](https://img.shields.io/badge/Gemini_API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
 
-O **Bot Aliados** é um sistema automatizado para organização de partidas de Counter-Strike 2 via WhatsApp. Esqueça a bagunça de listas manuais que ninguém respeita: o bot gerencia entradas, saídas, reservas e ainda mantém a rapaziada informada com jogos e resultados profissionais em tempo real.
+O **Bot Aliados** é um sistema automatizado para organização de partidas de Counter-Strike 2 via WhatsApp. Esqueça a bagunça de listas manuais que ninguém respeita: o bot gerencia entradas, saídas, reservas, completes, trocas de vaga, horários, estatísticas e ainda mantém a rapaziada informada com jogos da HLTV, patch notes do CS2 resumidos por IA e novidades do servidor Aliados Gaming.
 
 ---
 
@@ -20,160 +20,163 @@ O **Bot Aliados** é um sistema automatizado para organização de partidas de C
 
 O projeto foi construído com foco em estabilidade e performance para grupos de alta rotatividade:
 
-- **Node.js (CommonJS):** Runtime robusto para processamento assíncrono de mensagens.
-- **whatsapp-web.js:** Biblioteca principal para interação com a API do WhatsApp via Puppeteer.
-- **SQLite:** Banco de dados relacional para persistência de lobbies, jogadores e estatísticas, garantindo integridade dos dados sem a necessidade de um servidor de BD pesado.
-- **Google Gemini API:** Utilizada para resumir automaticamente os Patch Notes oficiais do CS2, traduzindo e formatando as atualizações da Valve em português para todos os grupos.
+- **Node.js (CommonJS):** Runtime assíncrono para processamento de mensagens e execução de testes nativos via `node --test`.
+- **whatsapp-web.js:** Biblioteca principal para interação com o WhatsApp Web via Puppeteer.
+- **SQLite:** Banco de dados relacional para persistência de lobbies, participantes, nicks, grupos e estatísticas sem precisar de servidor externo.
+- **Google Gemini API:** Resume automaticamente os Patch Notes oficiais do CS2 da Valve em português gamer para todos os grupos autorizados.
+- **Cheerio & RSS Parser:** Coleta jogos/resultados de CS2 na HLTV (com destaque para times brasileiros) e monitora o feed oficial da Valve.
 
 ---
 
 ## 🕹️ Sistema de Lobbies e Partidas
 
-O coração do bot é o gerenciamento de filas. O sistema entende quem é titular e quem é suplente automaticamente.
+O coração do bot é o gerenciamento de filas. O sistema controla titulares, suplentes (até 5 na fila de espera), completes e liderança da sala automaticamente.
 
-- **`!eu`** — Entra no lobby ativo. Se o time de 5 estiver cheio, você vai automaticamente para a fila de suplentes.
-- **`!sair`** — Remove você da partida. Se você era titular e havia um reserva, o bot faz o promote automático do reserva para a vaga.
-- **`!start`** — Comando de moderador para fechar o lobby e marcar o início da gameplay. **Ao iniciar, o bot registra automaticamente +1 partida para todos os titulares nas estatísticas.**
-- **`!kick [pos] ou !kick @player`** — Comando de moderador para remover um jogador da lista por posição ou menção direta.
+- **`!eu`** *(aliases: `!entrar`, `!join`)* — Entra na lobby ativa como titular. Se a sala estiver cheia e houver **completes** na lista, o membro real assume automaticamente o lugar do complete mais recente; caso contrário, entra na fila de suplentes. Também valida conflitos de horário (`1h30` entre partidas).
+- **`!sair`** *(alias: `!quit`)* — Remove você da partida. Se você era titular e havia reserva, o primeiro suplente sobe automaticamente. Se você era o dono da sala, a coroa passa ao próximo titular real; se não restar nenhum jogador real, a lobby é cancelada.
+- **`!passarvaga @jogador`** *(alias: `!cedervaga`)* — Transfere sua vaga de titular diretamente para outro membro do grupo (validando conflito de agenda, transferindo a coroa se você for o dono da sala e sem contar arregada).
+- **`!complete <nick>`** — Adiciona um jogador avulso/complete na partida ativa (máx. **2** em `LOBBY` e **5** em `MIX`). Exclusivo do líder da sala ou SuperAdmin, com trava anti-troll e sem sujar as tabelas principais de jogadores/estatísticas.
+- **`!start`** — Fecha a lobby, marca o início do jogo e contabiliza **+1 partida** nas estatísticas apenas para os titulares reais (completes são ignorados).
+- **`!kick [posição | nick | @jogador]`** — Remove um titular ou complete da lista. Se o dono da sala sofrer kick, a coroa é transferida para o próximo titular real.
 
-> A identidade visual das listas é centralizada via `listFormatter.js`, garantindo que o status da partida esteja sempre legível e organizado.
+> A identidade visual das listas é centralizada em [listFormatter.js](src/utils/listFormatter.js), exibindo completes com a tag `[Complete]` sem tentar consultar contatos inexistentes no WhatsApp.
 
 ---
 
-## 📅 Agendamento de Partidas
+## 📅 Agendamento, Alarme da Hora H e Vassoura
 
-É possível criar lobbies e mixes para datas futuras, com limite de **7 dias de antecedência**.
+É possível criar lobbies (5 vagas) e mixes (10 vagas) para o mesmo dia ou para datas futuras com limite de **7 dias de antecedência**:
 
-```
+```text
 !lobby 17/05 20h Ranqueada
 !mix 17/05 21h Mix Semanal
 ```
 
-- A partida aparece com o prefixo `📅 17/05 às 20:00` em todas as interações (`!eu`, `!sair`, `!status`).
-- A vassoura noturna (05:00) preserva automaticamente lobbies com data futura, cancelando apenas as esquecidas do dia.
-- O alarme da hora H dispara notificação aos titulares quando o horário chega, independentemente de a partida ter sido criada no mesmo dia ou agendada com antecedência.
+- Partidas futuras exibem o prefixo `📅 17/05 às 20:00` nas listagens (`!eu`, `!sair`, `!status`).
+- **Alarme da Hora H e Start Automático:** no horário marcado, se o time estiver completo, o bot inicia a partida automaticamente, menciona os titulares reais e contabiliza estatísticas; se estiver incompleto, envia um chamado cobrando `!start` ou `!cancelar`.
+- **Vassoura Inteligente (05:00):** limpa lobbies expiradas do dia (tratando inclusive virada de ano e registros sem data) e reseta o cache da HLTV, preservando lobbies agendadas para datas futuras.
 
 ---
 
 ## 🛠️ Diferenciais Técnicos
 
-### 🛡️ Sistema de Debounce (Anti-Race Condition)
+### 🛡️ Anti-Race Condition (Debounce + Fila por Grupo)
 
-Em grupos de WhatsApp, é comum que vários jogadores enviem `!eu` ao mesmo tempo. Sem tratamento, isso geraria uma race condition onde 6 pessoas poderiam entrar em uma vaga de 5.
+Em grupos movimentados, vários jogadores podem mandar `!eu` no mesmo instante para a última vaga. O bot combina duas camadas de proteção em [player.js](src/commands/player.js):
 
-A solução implementa um **debounce via `Set` (`jogadoresEmOperacao`)**:
+- **Debounce por jogador (`jogadoresEmOperacao`):** bloqueia spam repetido do mesmo usuário por 3 segundos.
+- **Fila sequencial por grupo (`comTravaGrupo`):** serializa operações que alteram vagas (`!eu`, `!sair`, `!kick`, `!complete`, `!passarvaga`), impedindo que dois usuários diferentes ultrapassem `max_players`.
 
-- Bloqueia operações simultâneas do mesmo ID por 3 segundos.
-- Garante que a escrita no SQLite seja atômica e sequencial.
-- Evita duplicidade de jogadores no banco de dados.
+### 🧩 Isolamento de Completes (`is_complete`)
 
-### 🔔 Notificações Seletivas
+Completes existem apenas na tabela `jogadores_partida` com `is_complete = 1`, `nick_complete` e ID sintético `complete_<timestamp>_<rand>`:
 
-Os jogadores podem controlar se desejam ser mencionados em novas chamadas de lobby através dos comandos `!silenciar` e `!notificar`. Isso reduz o spam para quem não pode jogar no momento.
+- Não criam registros fantasmas na tabela `nicks` nem entram no ranking/estatísticas (`estatisticas`).
+- São filtrados automaticamente de todas as menções (`@todos`, alteração de horário, alarme da Hora H) em [mentions.js](src/utils/mentions.js).
+- O nick passa por sanitização (remove `@`, quebras de linha e espaços extras, exige 2 a 18 caracteres e bloqueia duplicidade case/acento-insensitive na sala).
+- Ao dar `!start`, `!cancelar` ou na limpeza da vassoura, os completes se encerram junto com a partida.
 
-### 🔐 Filtro de Autorização de Grupos
+### 🔤 Parser com Fronteira de Palavra
 
-O bot não responde em qualquer lugar. Uma camada de middleware valida `isGrupoAutorizado` antes de processar qualquer lógica de negócio, impedindo uso não autorizado e economizando recursos de processamento.
+Em [messageParser.js](src/utils/messageParser.js), os aliases exigem fim de mensagem ou espaço logo após o comando — evitando falsos positivos como `!euforia` acionar `!eu`.
 
-### 📰 Patch Notes Automáticos com IA
+### 🔔 Notificações Seletivas e Whitelist de Grupos
 
-O bot monitora o feed RSS oficial da Valve a cada 30 minutos. Quando uma atualização é detectada, o conteúdo em inglês é enviado ao Google Gemini, que traduz e resume as mudanças em português com formatação gamer — e distribui automaticamente para todos os grupos autorizados.
+- `!silenciar` e `!notificar` permitem que cada jogador escolha se quer ser marcado no `@todos` de novas lobbies.
+- Grupos não autorizados são bloqueados pelo middleware `isGrupoAutorizado` e notificados automaticamente ao owner (`ADMIN_WA_ID`) para aprovação com `!aprovar`.
+
+### 📰 Patch Notes com IA, HLTV e Updates do Aliados Gaming
+
+- **Patch Notes CS2 (`!novidades`):** monitora o RSS da Valve a cada 30 minutos e resume novidades em PT-BR com Google Gemini, enviando aos grupos autorizados.
+- **HLTV (`!jogos`, `!jogosbr`, `!resultados`, `!resultadosbr`):** cache no SQLite com cooldown anti-spam por grupo e destaque para times brasileiros.
+- **Aliados Gaming (`!aliados`):** monitora alterações em `atu_aliados.json` a cada 2 minutos (persistindo o último ID na tabela `config`) e anuncia automaticamente no grupo configurado.
 
 ### 🏃 Sistema de Arregadas com Critério Temporal
 
-O bot rastreia arregadas com uma lógica precisa: a penalidade só é registrada quando o jogador sai faltando **menos de 1 hora** para o início **e** a lobby já tem pelo menos metade dos titulares confirmados. Saídas com antecedência ou de lobbies vazias não contam — só arregar de verdade penaliza.
+A penalidade de arregada só é registrada se o titular sair pelo `!sair` faltando **menos de 1 hora** para o horário marcado **e** com pelo menos metade das vagas preenchidas. Transferir a vaga com `!passarvaga` não gera penalidade.
 
 ---
 
 ## 🔐 Administração — Owner & Superadmins
 
-O bot possui um sistema de administração em dois níveis, controlado via DM com o owner.
+| Nível              | Quem                       | Onde age               | Poderes                                                                                |
+| :----------------- | :------------------------- | :--------------------- | :------------------------------------------------------------------------------------- |
+| **Owner**          | `ADMIN_WA_ID` no `.env`    | DM + todos os grupos   | Acesso total (inclui `!atualizarjogos` nos grupos)                                     |
+| **Superadmin**     | Cadastrado via `!addadmin` | Apenas nos grupos      | Moderar qualquer lobby (`!cancelar`, `!start`, `!horario`, `!titulo`, `!kick`, `!complete`) |
+| **Líder da sala**  | Criador da lobby           | Na própria lobby       | `!start`, `!cancelar`, `!horario`, `!titulo`, `!kick`, `!complete`                     |
+| **Admin de grupo** | Admin do WhatsApp          | Apenas o próprio grupo | `!kick`, `!setdiscord`                                                                 |
 
-### Hierarquia de permissões
+### Comandos do Owner no Privado (`!ajuda`)
 
-| Nível              | Quem                       | Onde age               | Poderes                                                                        |
-| :----------------- | :------------------------- | :--------------------- | :----------------------------------------------------------------------------- |
-| **Owner**          | `ADMIN_WA_ID` no `.env`    | DM + todos os grupos   | Acesso total                                                                   |
-| **Superadmin**     | Cadastrado via `!addadmin` | Apenas nos grupos      | Moderar qualquer lobby (`!cancelar`, `!start`, `!horario`, `!titulo`, `!kick`) |
-| **Admin de grupo** | Admin do WhatsApp          | Apenas o próprio grupo | `!kick`                                                                        |
-
-### Blindagem de segurança
-
-O canal de DM é exclusivo do owner. Qualquer outro número que tente interagir no privado é ignorado **silenciosamente** — sem resposta, sem erro. Mesmo que alguém descubra os comandos pelo código-fonte, sem ser o número configurado em `ADMIN_WA_ID` o bot não reage.
-
-### Comandos disponíveis no privado (`!ajuda`)
-
-**Visibilidade:**
-
-| Comando                  | Descrição                                                |
-| :----------------------- | :------------------------------------------------------- |
-| `!status`                | Lobbies abertas em todos os grupos com número sequencial |
-| `!grupos`                | Lista numerada dos grupos autorizados                    |
-| `!admins`                | Superadmins cadastrados com data de atribuição           |
-| `!logs [out\|error] [N]` | Últimas N linhas do log do PM2 (padrão: out, 20 linhas)  |
-
-**Ações remotas:**
+Qualquer número diferente de `ADMIN_WA_ID` que enviar mensagem no privado é ignorado silenciosamente.
 
 | Comando                      | Descrição                                                          |
 | :--------------------------- | :----------------------------------------------------------------- |
+| `!status`                    | Lobbies abertas em todos os grupos                                 |
+| `!grupos`                    | Lista numerada dos grupos autorizados                              |
+| `!admins`                    | Superadmins cadastrados com data de atribuição                     |
+| `!logs [out\|error] [N]`     | Últimas N linhas do log do PM2 (padrão: `out`, 20 linhas)          |
 | `!aprovar [groupId]`         | Autoriza um grupo                                                  |
 | `!revogar [groupId]`         | Revoga autorização de um grupo                                     |
-| `!cancelar [#grupo] [lobby]` | Cancela lobby remotamente e notifica o grupo (ex: `!cancelar 2 1`) |
-
-**Gestão de superadmins:**
-
-| Comando                 | Descrição                                           |
-| :---------------------- | :-------------------------------------------------- |
-| `!addadmin [numero]`    | Adiciona superadmin (ex: `!addadmin 5512999999999`) |
-| `!removeadmin [numero]` | Remove superadmin                                   |
-
-> **Dica de uso:** mande `!status` para ver qual grupo e lobby precisa ser cancelada, e use o número sequencial diretamente: `!cancelar 2 1`.
-
-### Configuração no `.env`
-
-```env
-ADMIN_WA_ID=5512999999999@c.us   # Seu número com DDI+DDD, sem espaços
-GEMINI_API_KEY=sua_chave_aqui
-```
+| `!cancelar [#grupo] [lobby]` | Cancela lobby remotamente e notifica o grupo (ex.: `!cancelar 2 1`) |
+| `!addadmin [numero]`         | Adiciona superadmin (ex.: `!addadmin 5512999999999`)               |
+| `!removeadmin [numero]`      | Remove superadmin                                                  |
 
 ---
 
-## 📜 Comandos Principais
+## 📜 Comandos nos Grupos
 
-| Comando                          | Descrição                                                |
-| :------------------------------- | :------------------------------------------------------- |
-| `!lobby [hora] [titulo]`         | Cria uma fila para 5 jogadores.                          |
-| `!lobby [DD/MM] [hora] [titulo]` | Agenda uma fila para data futura (máx. 7 dias).          |
-| `!mix [hora] [titulo]`           | Cria um 5x5 para 10 jogadores.                           |
-| `!mix [DD/MM] [hora] [titulo]`   | Agenda um 5x5 para data futura (máx. 7 dias).            |
-| `!eu`                            | Entra no lobby atual (Titular ou Reserva).               |
-| `!sair`                          | Sai da partida e libera a vaga.                          |
-| `!status`                        | Exibe o status atual do lobby.                           |
-| `!start`                         | Fecha o lobby, inicia o jogo e contabiliza estatísticas. |
-| `!cancelar`                      | Cancela o lobby e reseta a fila.                         |
-| `!kick [pos] ou !kick @player`   | Remove um jogador da lista.                              |
-| `!horario [hora]`                | Atualiza o horário da partida.                           |
-| `!titulo [nome]`                 | Atualiza o título da partida.                            |
-| `!nick [nome]`                   | Define seu apelido na lista.                             |
-| `!silenciar`                     | Desativa menções automáticas para você.                  |
-| `!notificar`                     | Reativa menções automáticas para você.                   |
-| `!jogos`                         | Lista os jogos de CS2 do dia.                            |
-| `!jogosbr`                       | Lista os jogos de times brasileiros do dia.              |
-| `!resultados`                    | Resultados dos jogos do dia.                             |
-| `!resultadosbr`                  | Resultados dos times brasileiros do dia.                 |
-| `!novidades`                     | Última atualização oficial do CS2 resumida por IA.       |
-| `!setdiscord [link]`             | (Admin) Define o link do Discord do grupo.               |
-| `!discord`                       | Exibe o link do Discord configurado.                     |
-| `!comandos`                      | Lista todos os comandos disponíveis.                     |
+| Comando                                | Descrição                                                            |
+| :------------------------------------- | :------------------------------------------------------------------- |
+| `!lobby [hora] [titulo]`               | Cria uma fila para 5 jogadores.                                      |
+| `!lobby [DD/MM] [hora] [titulo]`       | Agenda uma fila para data futura (máx. 7 dias).                      |
+| `!mix [hora] [titulo]`                 | Cria um 5x5 para 10 jogadores.                                       |
+| `!mix [DD/MM] [hora] [titulo]`         | Agenda um 5x5 para data futura (máx. 7 dias).                        |
+| `!eu`                                  | Entra na lista (titular, substitui complete se cheia, ou suplente).  |
+| `!sair`                                | Sai da partida e libera a vaga.                                      |
+| `!passarvaga @jogador`                 | Passa sua vaga de titular diretamente para outro jogador.            |
+| `!complete <nick>`                     | *(Líder/SuperAdmin)* Adiciona um complete na lista.                  |
+| `!kick [posição \| nick \| @jogador]`  | *(Líder/Admin)* Remove jogador ou complete da lista.                 |
+| `!status` *(alias: `!lista`)*          | Exibe as listas abertas no grupo.                                    |
+| `!start`                               | Fecha a lista, inicia o jogo e pontua titulares reais.               |
+| `!cancelar` *(aliases: `!fechar`, `!drop`)* | Cancela a lobby e reseta a fila.                                |
+| `!horario [hora]`                      | Atualiza o horário da partida (validando conflitos dos titulares).   |
+| `!titulo [nome]`                       | Atualiza o título da partida.                                        |
+| `!nick [nome]` *(alias: `!meunick`)*   | Define seu apelido na lista.                                         |
+| `!silenciar`                           | Desativa menções automáticas para você.                              |
+| `!notificar`                           | Reativa menções automáticas para você.                               |
+| `!setdiscord [link]`                   | *(Admin do grupo)* Define o link do Discord do grupo.                |
+| `!discord`                             | Exibe o link do Discord configurado.                                 |
+| `!jogos` / `!jogosbr`                  | Jogos de CS2 do dia (geral / times brasileiros).                     |
+| `!resultados` / `!resultadosbr`        | Resultados de CS2 do dia (geral / times brasileiros).                |
+| `!novidades`                           | Última atualização oficial do CS2 resumida por IA.                   |
+| `!aliados`                             | Mostra a última atualização do Aliados Gaming.                       |
+| `!comandos` *(alias: `!help`)*         | Lista todos os comandos disponíveis no grupo.                        |
 
 ---
 
-## ⚙️ Instalação
+## ⚙️ Instalação, Configuração e Testes
 
-1. Clone o repositório.
-2. Instale as dependências: `npm install`.
-3. Configure o `.env` seguindo o `.env.example` (não esqueça sua `GEMINI_API_KEY` e `ADMIN_WA_ID`).
-4. Rode o bot: `node index.js`.
+1. Clone o repositório e instale as dependências:
+   ```bash
+   npm install
+   ```
+2. Configure o arquivo `.env` na raiz do projeto:
+   ```env
+   ADMIN_WA_ID=5512999999999@c.us
+   GEMINI_API_KEY=sua_chave_aqui
+   # Opcionais (monitoramento Aliados Gaming):
+   GRUPO_ALIADOS_ID=120363XXXXXXXXXX@g.us
+   ALIADOS_JSON_PATH=./src/utils/atu_aliados.json
+   ```
+3. Execute a suíte de testes automatizados (SQLite em memória via `node --test`):
+   ```bash
+   npm test
+   ```
+4. Inicie o bot:
+   ```bash
+   npm start
+   ```
 5. Escaneie o QR Code no terminal e bora pro game!
 
 ---
@@ -191,7 +194,7 @@ _Desenvolvido para quem não aguenta mais perder tempo organizando mix. Se for p
 ![Gemini](https://img.shields.io/badge/Gemini_API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
 
-**Bot Aliados** is an automated lobby management system for Counter-Strike 2, built on top of WhatsApp. No more chaotic manual lists that nobody respects — the bot handles player queues, reserves, automatic promotions, and keeps everyone up to date with live professional match results and AI-powered patch notes.
+**Bot Aliados** is an automated lobby management system for Counter-Strike 2 built on top of WhatsApp. No more chaotic manual lists that nobody respects — the bot handles starters, substitutes, temporary fill-ins ("completes"), direct slot transfers, scheduling, stats, HLTV match schedules/results, AI-summarized CS2 patch notes, and Aliados Gaming server updates.
 
 ---
 
@@ -199,161 +202,164 @@ _Desenvolvido para quem não aguenta mais perder tempo organizando mix. Se for p
 
 Built for stability and performance in high-traffic group chats:
 
-- **Node.js (CommonJS):** Asynchronous message processing runtime.
-- **whatsapp-web.js:** Core library for WhatsApp interaction via Puppeteer.
-- **SQLite:** Relational database for persisting lobby state, players, and stats — no heavy DB server required.
-- **Google Gemini API:** Automatically summarizes official CS2 Patch Notes from English into Portuguese, formatted for a gaming audience and distributed to all authorized groups.
+- **Node.js (CommonJS):** Asynchronous message processing runtime with native `node --test` support.
+- **whatsapp-web.js:** Core library for WhatsApp Web interaction via Puppeteer.
+- **SQLite:** Embedded relational database for persisting lobbies, participants, nicknames, groups, and stats without needing an external DB server.
+- **Google Gemini API:** Automatically translates and summarizes official Valve CS2 Patch Notes into Portuguese for all authorized groups.
+- **Cheerio & RSS Parser:** Scrapes HLTV CS2 matches/results (highlighting Brazilian teams) and monitors Valve's official RSS feed.
 
 ---
 
 ## 🕹️ Lobby & Match System
 
-The core of the bot is its queue management engine. It automatically distinguishes starters from substitutes.
+The core engine manages match queues, automatically handling starters, up to 5 substitutes, temporary completes, and room leadership.
 
-- **`!eu`** — Joins the active lobby. If the 5-player slot is full, you're automatically queued as a substitute.
-- **`!sair`** — Leaves the match and frees your slot. If you were a starter, the first substitute is automatically promoted.
-- **`!start`** — Moderator command to close the lobby. **Automatically registers +1 match played for all starters in the stats system.**
-- **`!kick [pos] or !kick @player`** — Moderator command to remove a player by position number or direct mention.
+- **`!eu`** *(aliases: `!entrar`, `!join`)* — Joins the active lobby as a starter. If the room is full and has **completes**, a real group member automatically replaces the most recent complete; otherwise, they are placed in the substitute queue. Also prevents overlapping matches within `1h30`.
+- **`!sair`** *(alias: `!quit`)* — Leaves the match. Promotes the first substitute if available, passes room leadership (`criador_id`) to the next real starter if the creator leaves, and cancels the lobby if no real players remain.
+- **`!passarvaga @player`** *(alias: `!cedervaga`)* — Transfers your starter slot directly to another group member (checking schedule conflicts, removing any substitute entry they had, transferring leadership if you were the creator, and avoiding choke penalties).
+- **`!complete <nick>`** — Adds a temporary fill-in player to the active match (max **2** in `LOBBY`, **5** in `MIX`). Restricted to the room creator or SuperAdmins, with anti-troll sanitization and without polluting the main `nicks` or `estatisticas` tables.
+- **`!start`** — Closes the lobby and records **+1 match played** in `estatisticas` for real starters only (completes are ignored).
+- **`!kick [pos | nick | @player]`** — Removes a starter or complete by slot number, complete nickname, or `@mention`. If the room creator is kicked, leadership automatically transfers to the next real starter.
 
-> All list formatting is centralized in `listFormatter.js`, ensuring consistent and readable lobby status across all interactions.
+> List rendering is centralized in [listFormatter.js](src/utils/listFormatter.js), showing completes with a `[Complete]` tag without querying non-existent WhatsApp contacts.
 
 ---
 
-## 📅 Match Scheduling
+## 📅 Scheduling, Hour-H Alarm & Cleanup Job
 
-Lobbies and mixes can be scheduled up to **7 days in advance**.
+Lobbies (5 players) and mixes (10 players) can be scheduled for today or up to **7 days in advance**:
 
-```
+```text
 !lobby 17/05 20h Ranked Night
 !mix 17/05 21h Weekly Mix
 ```
 
-- Scheduled matches display a `📅 17/05 at 20:00` prefix across all interactions (`!eu`, `!sair`, `!status`).
-- The nightly cleanup job (05:00) preserves future-dated lobbies, only cancelling forgotten ones from the current day.
-- The hour-H alarm notifies all starters when match time arrives, whether the lobby was created same-day or scheduled in advance.
+- Future matches display a `📅 17/05 às 20:00` prefix across interactions (`!eu`, `!sair`, `!status`).
+- **Hour-H Alarm & Auto-Start:** When the scheduled time arrives, full lobbies auto-start and credit stats to real starters; incomplete lobbies notify starters with `!start` / `!cancelar` prompts.
+- **Smart Cleanup Job (05:00):** Cancels expired matches (handling New Year rollover and missing dates) and clears HLTV cache while preserving future scheduled lobbies.
 
 ---
 
 ## 🛠️ Technical Highlights
 
-### 🛡️ Debounce System (Anti-Race Condition)
+### 🛡️ Anti-Race Condition (Debounce + Per-Group Queue)
 
-In WhatsApp groups, multiple players often send `!eu` simultaneously. Without proper handling, this causes a race condition where 6 players could join a 5-player slot.
+When multiple players send `!eu` simultaneously for the last slot, [player.js](src/commands/player.js) protects consistency with two layers:
 
-The solution implements a **debounce mechanism via a JavaScript `Set` (`jogadoresEmOperacao`)**:
+- **Per-user debounce (`jogadoresEmOperacao`):** Blocks repeated calls from the same sender for 3 seconds.
+- **Per-group sequential lock (`comTravaGrupo`):** Serializes slot-mutating commands (`!eu`, `!sair`, `!kick`, `!complete`, `!passarvaga`) per group so concurrent users cannot exceed `max_players`.
 
-- Blocks concurrent operations from the same user ID for 3 seconds.
-- Ensures SQLite writes are atomic and sequential.
-- Prevents duplicate player entries in the database.
+### 🧩 Isolated Completes (`is_complete`)
 
-### 🔔 Selective Notifications
+Completes live exclusively inside `jogadores_partida` with `is_complete = 1`, `nick_complete`, and synthetic ID `complete_<timestamp>_<rand>`:
 
-Players can opt out of group mentions when a new lobby is created using `!silenciar`, and opt back in with `!notificar` — reducing noise for those who aren't available to play.
+- Never inserted into `nicks` or `estatisticas`.
+- Automatically stripped from WhatsApp `@mentions` (`@todos`, time change notices, Hour-H alarms) in [mentions.js](src/utils/mentions.js).
+- Nicknames are sanitized (strips `@`, newlines, extra spaces; 2–18 characters; case/accent-insensitive duplicate protection).
+- Automatically cleaned up when the match closes via `!start`, `!cancelar`, or the cleanup cron.
 
-### 🔐 Group Authorization Middleware
+### 🔤 Word-Boundary Command Parser
 
-The bot doesn't respond just anywhere. A middleware layer validates `isGrupoAutorizado` before processing any business logic — preventing unauthorized usage and saving unnecessary compute.
+[messageParser.js](src/utils/messageParser.js) requires whitespace or end-of-message after command aliases so words like `!euforia` never trigger `!eu`.
 
-### 📰 AI-Powered Patch Notes
+### 🔔 Selective Notifications & Group Whitelist
 
-The bot polls the official Valve RSS feed every 30 minutes. When an update is detected, the English content is sent to Google Gemini, which translates and summarizes the changes in Portuguese with gamer-friendly formatting — then automatically broadcasts to all authorized groups.
+- `!silenciar` and `!notificar` let players opt in/out of `@todos` lobby notifications.
+- Unauthorized groups are blocked by `isGrupoAutorizado` and automatically reported to the owner (`ADMIN_WA_ID`) for approval via `!aprovar`.
+
+### 📰 AI Patch Notes, HLTV & Aliados Gaming Updates
+
+- **CS2 Patch Notes (`!novidades`):** Polls Valve's official RSS every 30 minutes, summarizes updates in Portuguese via Google Gemini, and broadcasts to authorized groups.
+- **HLTV (`!jogos`, `!jogosbr`, `!resultados`, `!resultadosbr`):** SQLite-cached daily CS2 matches and results with per-group cooldown and Brazilian team highlights.
+- **Aliados Gaming (`!aliados`):** Polls `atu_aliados.json` every 2 minutes (tracking the latest ID in `config`) and posts updates to the configured group.
 
 ### 🏃 Time-Aware Choke Tracking
 
-The bot tracks rage-quits with a precise rule: a penalty is only recorded when a player leaves with **less than 1 hour** until match time **and** the lobby already has at least half its starters confirmed. Leaving early or abandoning an empty lobby doesn't count — only real last-minute chokes do.
+A choke penalty is only recorded when a starter leaves via `!sair` with **less than 1 hour** remaining before match time **and** at least half the slots filled. Handing over your slot via `!passarvaga` does not incur a penalty.
 
 ---
 
 ## 🔐 Administration — Owner & Superadmins
 
-The bot includes a two-tier administration system controlled via private message with the owner.
+| Level           | Who                        | Scope           | Powers                                                                                     |
+| :-------------- | :------------------------- | :-------------- | :----------------------------------------------------------------------------------------- |
+| **Owner**       | `ADMIN_WA_ID` in `.env`    | DM + all groups | Full access (including `!atualizarjogos` in groups)                                        |
+| **Superadmin**  | Registered via `!addadmin` | Groups only     | Moderate any lobby (`!cancelar`, `!start`, `!horario`, `!titulo`, `!kick`, `!complete`)    |
+| **Room leader** | Lobby creator              | Own lobby       | `!start`, `!cancelar`, `!horario`, `!titulo`, `!kick`, `!complete`                         |
+| **Group admin** | WhatsApp group admin       | Own group only  | `!kick`, `!setdiscord`                                                                     |
 
-### Permission hierarchy
+### Owner DM Commands (`!ajuda`)
 
-| Level           | Who                        | Scope           | Powers                                                                     |
-| :-------------- | :------------------------- | :-------------- | :------------------------------------------------------------------------- |
-| **Owner**       | `ADMIN_WA_ID` in `.env`    | DM + all groups | Full access                                                                |
-| **Superadmin**  | Registered via `!addadmin` | Groups only     | Moderate any lobby (`!cancelar`, `!start`, `!horario`, `!titulo`, `!kick`) |
-| **Group admin** | WhatsApp group admin       | Own group only  | `!kick`                                                                    |
+Any private message from a number other than `ADMIN_WA_ID` is silently ignored.
 
-### Security model
-
-The DM channel is exclusively for the owner. Any other number interacting in private is ignored **silently** — no response, no error. Even if someone discovers the commands from the source code, without being the number configured in `ADMIN_WA_ID` the bot won't react.
-
-### Owner commands (`!ajuda`)
-
-**Visibility:**
-
-| Command                  | Description                                                  |
-| :----------------------- | :----------------------------------------------------------- |
-| `!status`                | Open lobbies across all groups with sequential group numbers |
-| `!grupos`                | Numbered list of authorized groups                           |
-| `!admins`                | Registered superadmins with assignment date                  |
-| `!logs [out\|error] [N]` | Last N lines from PM2 log (default: out, 20 lines)           |
-
-**Remote actions:**
-
-| Command                      | Description                                                       |
-| :--------------------------- | :---------------------------------------------------------------- |
-| `!aprovar [groupId]`         | Authorize a group                                                 |
-| `!revogar [groupId]`         | Revoke a group's authorization                                    |
-| `!cancelar [#group] [lobby]` | Cancel lobby remotely and notify the group (e.g. `!cancelar 2 1`) |
-
-**Superadmin management:**
-
-| Command                 | Description                                     |
-| :---------------------- | :---------------------------------------------- |
-| `!addadmin [number]`    | Add superadmin (e.g. `!addadmin 5512999999999`) |
-| `!removeadmin [number]` | Remove superadmin                               |
-
-> **Workflow tip:** send `!status` to see which group and lobby needs action, then use the sequential number directly: `!cancelar 2 1`.
-
-### `.env` configuration
-
-```env
-ADMIN_WA_ID=5512999999999@c.us   # Your number with country+area code, no spaces
-GEMINI_API_KEY=your_key_here
-```
+| Command                      | Description                                                    |
+| :--------------------------- | :------------------------------------------------------------- |
+| `!status`                    | Open lobbies across all authorized groups                      |
+| `!grupos`                    | Numbered list of authorized groups                             |
+| `!admins`                    | Registered superadmins with assignment timestamp               |
+| `!logs [out\|error] [N]`     | Last N lines of PM2 logs (default: `out`, 20 lines)            |
+| `!aprovar [groupId]`         | Authorizes a group                                             |
+| `!revogar [groupId]`         | Revokes group authorization                                    |
+| `!cancelar [#group] [lobby]` | Cancels a lobby remotely and notifies the group (`!cancelar 2 1`) |
+| `!addadmin [number]`         | Adds a superadmin (e.g. `!addadmin 5512999999999`)             |
+| `!removeadmin [number]`      | Removes a superadmin                                           |
 
 ---
 
-## 📜 Commands
+## 📜 Group Commands
 
-| Command                         | Description                                    |
-| :------------------------------ | :--------------------------------------------- |
-| `!lobby [time] [title]`         | Creates a 5-player queue.                      |
-| `!lobby [DD/MM] [time] [title]` | Schedules a 5-player queue up to 7 days ahead. |
-| `!mix [time] [title]`           | Creates a 5v5 queue for 10 players.            |
-| `!mix [DD/MM] [time] [title]`   | Schedules a 5v5 queue up to 7 days ahead.      |
-| `!eu`                           | Joins the lobby (starter or substitute).       |
-| `!sair`                         | Leaves the match and frees the slot.           |
-| `!status`                       | Shows current lobby status.                    |
-| `!start`                        | Closes lobby and records match stats.          |
-| `!cancelar`                     | Cancels the lobby and resets the queue.        |
-| `!kick [pos] or !kick @player`  | Removes a player from the list.                |
-| `!horario [time]`               | Updates the match time.                        |
-| `!titulo [name]`                | Updates the match title.                       |
-| `!nick [name]`                  | Sets your display name in the list.            |
-| `!silenciar`                    | Disables automatic mentions for you.           |
-| `!notificar`                    | Re-enables automatic mentions for you.         |
-| `!jogos`                        | Today's CS2 professional matches.              |
-| `!jogosbr`                      | Today's Brazilian team matches.                |
-| `!resultados`                   | Today's match results.                         |
-| `!resultadosbr`                 | Today's Brazilian team results.                |
-| `!novidades`                    | Latest CS2 update summarized by AI.            |
-| `!setdiscord [link]`            | (Admin) Set group's Discord link.              |
-| `!discord`                      | Show group's Discord link.                     |
-| `!comandos`                     | Lists all available commands.                  |
+| Command                                 | Description                                                           |
+| :-------------------------------------- | :-------------------------------------------------------------------- |
+| `!lobby [time] [title]`                 | Creates a 5-player queue.                                             |
+| `!lobby [DD/MM] [time] [title]`         | Schedules a 5-player queue up to 7 days ahead.                        |
+| `!mix [time] [title]`                   | Creates a 5v5 queue for 10 players.                                   |
+| `!mix [DD/MM] [time] [title]`           | Schedules a 5v5 queue up to 7 days ahead.                             |
+| `!eu`                                   | Joins the lobby (starter, replaces a complete if full, or substitute).|
+| `!sair`                                 | Leaves the match and frees the slot.                                  |
+| `!passarvaga @player`                   | Transfers your starter slot directly to another group member.         |
+| `!complete <nick>`                      | *(Leader/SuperAdmin)* Adds a temporary complete player.               |
+| `!kick [pos \| nick \| @player]`       | *(Leader/Admin)* Removes a player or complete from the list.          |
+| `!status` *(alias: `!lista`)*           | Shows open lobbies in the group.                                      |
+| `!start`                                | Closes lobby and records match stats for real starters.               |
+| `!cancelar` *(aliases: `!fechar`, `!drop`)* | Cancels the lobby and resets the queue.                           |
+| `!horario [time]`                       | Updates match time (checking starter schedule conflicts).             |
+| `!titulo [name]`                        | Updates match title.                                                  |
+| `!nick [name]` *(alias: `!meunick`)*    | Sets your display name in the list.                                   |
+| `!silenciar`                            | Disables automatic mentions for you.                                  |
+| `!notificar`                            | Re-enables automatic mentions for you.                                |
+| `!setdiscord [link]`                    | *(Group admin)* Sets the group's Discord link.                        |
+| `!discord`                              | Displays the configured Discord link.                                 |
+| `!jogos` / `!jogosbr`                   | Today's CS2 matches (all / Brazilian teams).                          |
+| `!resultados` / `!resultadosbr`         | Today's CS2 results (all / Brazilian teams).                          |
+| `!novidades`                            | Latest official CS2 update summarized by AI.                          |
+| `!aliados`                              | Shows the latest Aliados Gaming update.                               |
+| `!comandos` *(alias: `!help`)*          | Lists all available group commands.                                   |
 
 ---
 
-## ⚙️ Setup
+## ⚙️ Setup & Tests
 
-1. Clone the repository.
-2. Install dependencies: `npm install`.
-3. Configure your `.env` based on `.env.example` (don't forget your `GEMINI_API_KEY` and `ADMIN_WA_ID`).
-4. Start the bot: `node index.js`.
-5. Scan the QR code in the terminal and queue up.
+1. Clone the repository and install dependencies:
+   ```bash
+   npm install
+   ```
+2. Configure `.env` in the project root:
+   ```env
+   ADMIN_WA_ID=5512999999999@c.us
+   GEMINI_API_KEY=your_key_here
+   # Optional (Aliados Gaming updates):
+   GRUPO_ALIADOS_ID=120363XXXXXXXXXX@g.us
+   ALIADOS_JSON_PATH=./src/utils/atu_aliados.json
+   ```
+3. Run the automated test suite (in-memory SQLite via `node --test`):
+   ```bash
+   npm test
+   ```
+4. Start the bot:
+   ```bash
+   npm start
+   ```
+5. Scan the QR code in the terminal and queue up!
 
 ---
 

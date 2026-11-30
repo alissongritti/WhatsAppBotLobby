@@ -5,14 +5,28 @@ const {
   gerarListaTexto,
   resolverNomeJogador,
 } = require("../utils/listFormatter");
+const { mencionarJogadores } = require("../utils/mentions");
 const { dataDeHoje } = require("../utils/timeParser");
 const grupoService = require("../services/grupoService");
 
-// ─── DEBOUNCE ANTI-SPAM ───────────────────────────────────────────────────────
+// ─── DEBOUNCE ANTI-SPAM & FILA POR GRUPO ──────────────────────────────────────
 const jogadoresEmOperacao = new Set();
 const DEBOUNCE_MS = 3000;
+const filasPorGrupo = new Map();
 
 const MAX_SUPLENTES = 5;
+
+function comTravaGrupo(groupId, fn) {
+  const anterior = filasPorGrupo.get(groupId) || Promise.resolve();
+  const proxima = anterior.then(fn, fn);
+  const cleanup = proxima.finally(() => {
+    if (filasPorGrupo.get(groupId) === cleanup) {
+      filasPorGrupo.delete(groupId);
+    }
+  });
+  filasPorGrupo.set(groupId, cleanup);
+  return proxima;
+}
 
 function normalizarParaComparacao(texto) {
   return (texto || "")
@@ -41,6 +55,12 @@ function bloquearJogador(senderId) {
 // ─── COMANDO: !eu (ENTRAR) ────────────────────────────────────────────────────
 async function entrar({ msg, chat, parametro, senderId, nome, groupId }) {
   if (!bloquearJogador(senderId)) return;
+  return comTravaGrupo(groupId, () =>
+    executarEntrar({ msg, chat, parametro, senderId, nome, groupId }),
+  );
+}
+
+async function executarEntrar({ msg, chat, parametro, senderId, nome, groupId }) {
 
   const partidaAlvo = await resolverPartidaAlvo({
     msg,
@@ -167,6 +187,12 @@ async function entrar({ msg, chat, parametro, senderId, nome, groupId }) {
 // ─── COMANDO: !sair (SAIR) ────────────────────────────────────────────────────
 async function sair({ msg, chat, parametro, senderId, nome, groupId }) {
   if (!bloquearJogador(senderId)) return;
+  return comTravaGrupo(groupId, () =>
+    executarSair({ msg, chat, parametro, senderId, nome, groupId }),
+  );
+}
+
+async function executarSair({ msg, chat, parametro, senderId, nome, groupId }) {
   let partidaAlvo = null;
 
   if (parametro) {
@@ -301,7 +327,11 @@ async function sair({ msg, chat, parametro, senderId, nome, groupId }) {
 }
 
 // ─── COMANDO: !kick (REMOVER) ─────────────────────────────────────────────────
-async function kick({
+async function kick(context) {
+  return comTravaGrupo(context.groupId, () => executarKick(context));
+}
+
+async function executarKick({
   msg,
   chat,
   parametro,
@@ -458,6 +488,17 @@ async function kick({
     promovidoNome = nickSup ? nickSup.nome : "Jogador";
   }
 
+  let coroaPassou = false;
+  let novoAdminNome = "";
+  if (partidaAlvo.criador_id === jogadorAlvo.jogador_id) {
+    const novoPrimeiro = await jogadorService.getProximoTitular(partidaAlvo.id);
+    if (novoPrimeiro) {
+      await jogadorService.passarCoroa(partidaAlvo.id, novoPrimeiro.jogador_id);
+      coroaPassou = true;
+      novoAdminNome = await resolverNomeJogador(novoPrimeiro.jogador_id);
+    }
+  }
+
   let textoKick = `👢 *KICK EFETUADO!* 👢\n`;
   textoKick += posicao
     ? `*${nomeKickado}* foi removido da posição ${posicao}.\n\n`
@@ -472,11 +513,19 @@ async function kick({
     textoKick += `\n🔄 *A fila andou! ${promovidoNome} subiu para o time titular!*`;
   }
 
+  if (coroaPassou) {
+    textoKick += `\n👑 *Nova gerência!* ${novoAdminNome} agora é o dono da sala.`;
+  }
+
   await chat.sendMessage(textoKick);
 }
 
 // ─── COMANDO: !complete (ADICIONAR COMPLETE) ──────────────────────────────────
-async function adicionarComplete({
+async function adicionarComplete(context) {
+  return comTravaGrupo(context.groupId, () => executarAdicionarComplete(context));
+}
+
+async function executarAdicionarComplete({
   msg,
   chat,
   parametro,
@@ -618,6 +667,140 @@ async function adicionarComplete({
   await chat.sendMessage(textoFinal);
 }
 
+// ─── COMANDO: !passarvaga (PASSAR VAGA) ───────────────────────────────────────
+async function passarVaga(context) {
+  if (!bloquearJogador(context.senderId)) return;
+  return comTravaGrupo(context.groupId, () => executarPassarVaga(context));
+}
+
+async function executarPassarVaga({
+  msg,
+  chat,
+  parametro,
+  senderId,
+  nome,
+  groupId,
+  mentionedIds,
+}) {
+  if (!mentionedIds || mentionedIds.length === 0) {
+    return msg.reply(
+      "⚠️ Marque quem vai receber sua vaga!\nExemplo: *!passarvaga @Fulano*",
+    );
+  }
+
+  const novoJogadorId = mentionedIds[0];
+  if (novoJogadorId === senderId) {
+    return msg.reply("⚠️ Você não pode passar a vaga para você mesmo!");
+  }
+  if (novoJogadorId.startsWith("complete_")) {
+    return msg.reply("⚠️ Não é possível passar a vaga para um complete.");
+  }
+
+  // Verifica se foi informado número da lobby junto com a menção
+  const tokens = (parametro || "").trim().split(/\s+/).filter(Boolean);
+  const lobbyToken = tokens.find((t) => !t.startsWith("@") && /^\d+$/.test(t));
+
+  let partidaAlvo = null;
+  if (lobbyToken) {
+    const idBuscado = parseInt(lobbyToken, 10);
+    partidaAlvo = await partidaService.getPartidaPorLobby(groupId, idBuscado);
+    if (!partidaAlvo) {
+      return msg.reply(
+        `⚠️ Não encontrei a partida #${idBuscado} ou ela já fechou.`,
+      );
+    }
+  } else {
+    const partidas = await partidaService.getPartidasDoJogador(
+      groupId,
+      senderId,
+    );
+    if (partidas.length === 0) {
+      return msg.reply("❌ Você não está em nenhuma partida aberta.");
+    }
+    if (partidas.length === 1) {
+      partidaAlvo = partidas[0];
+    } else {
+      let textoAviso = `Você está em ${partidas.length} partidas! Especifique qual:\n\n`;
+      partidas.forEach((p) => {
+        const infoData = p.data_partida ? ` 📅 ${p.data_partida}` : "";
+        const infoHora = p.horario ? ` às ${p.horario}` : "";
+        textoAviso += `ID #${p.numero_lobby} - ${p.titulo}${infoData}${infoHora}\n`;
+      });
+      textoAviso += `\nExemplo: *!passarvaga @Fulano ${partidas[0].numero_lobby}*`;
+      return msg.reply(textoAviso);
+    }
+  }
+
+  const registroOrigem = await jogadorService.getRegistroJogador(
+    partidaAlvo.id,
+    senderId,
+  );
+  if (!registroOrigem) {
+    return msg.reply(
+      `⚠️ Você não está na lista da partida #${partidaAlvo.numero_lobby}.`,
+    );
+  }
+  if (registroOrigem.papel !== "TITULAR") {
+    return msg.reply(
+      "⚠️ Apenas titulares podem passar a vaga. Para sair da fila de espera, use *!sair*.",
+    );
+  }
+
+  const registroDestino = await jogadorService.getRegistroJogador(
+    partidaAlvo.id,
+    novoJogadorId,
+  );
+  if (registroDestino && registroDestino.papel === "TITULAR") {
+    return msg.reply("⚠️ Esse jogador já é titular nesta sala!");
+  }
+
+  const conflito = await partidaService.verificarConflitoDeHorario(
+    groupId,
+    novoJogadorId,
+    partidaAlvo.horario,
+    partidaAlvo.data_partida,
+    partidaAlvo.id,
+  );
+  if (conflito) {
+    const infoHorario = conflito.horario
+      ? ` às *${conflito.horario}*`
+      : " (sem horário)";
+    const infoData = conflito.data_partida
+      ? ` em *${conflito.data_partida}*`
+      : "";
+    return msg.reply(
+      `🚨 Conflito de agenda! Esse jogador já é titular na *Lobby #${conflito.numero_lobby}: ${conflito.titulo}*${infoData}${infoHorario}.`,
+    );
+  }
+
+  await jogadorService.substituirJogador(registroOrigem.id, novoJogadorId);
+  if (registroDestino && registroDestino.papel === "SUPLENTE") {
+    await jogadorService.removerJogador(registroDestino.id);
+  }
+
+  let coroaPassou = false;
+  if (partidaAlvo.criador_id === senderId) {
+    await jogadorService.passarCoroa(partidaAlvo.id, novoJogadorId);
+    coroaPassou = true;
+  }
+
+  const novoNome = await resolverNomeJogador(novoJogadorId);
+
+  let texto = `🔄 *VAGA TRANSFERIDA!* 🔄\n`;
+  texto += `*${nome}* passou a vaga da *${partidaAlvo.tipo} #${partidaAlvo.numero_lobby}* para *${novoNome}*!\n\n`;
+  texto += await gerarListaTexto(
+    partidaAlvo.id,
+    partidaAlvo.max_players,
+    dataDeHoje(),
+  );
+
+  if (coroaPassou) {
+    texto += `\n👑 *Nova gerência!* ${novoNome} agora é o dono da sala.`;
+  }
+
+  await mencionarJogadores(chat, texto, [novoJogadorId]);
+}
+
 // ─── HELPER: resolverPartidaAlvo ─────────────────────────────────────────────
 async function resolverPartidaAlvo({ msg, parametro, groupId, acao }) {
   if (parametro) {
@@ -656,4 +839,11 @@ async function resolverPartidaAlvo({ msg, parametro, groupId, acao }) {
   return null;
 }
 
-module.exports = { entrar, sair, kick, adicionarComplete, resolverPartidaAlvo };
+module.exports = {
+  entrar,
+  sair,
+  kick,
+  adicionarComplete,
+  passarVaga,
+  resolverPartidaAlvo,
+};

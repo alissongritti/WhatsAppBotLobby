@@ -54,32 +54,42 @@ function lerJsonAliados() {
   }
 }
 
+let monitoramentoIntervalId = null;
+
 async function iniciarMonitoramentoAliados(client) {
+  const db = getDb();
+
+  // Migra valor legado de bot_config (se existir) para a tabela central config
   try {
-    const db = getDb();
-    await db.exec(
-      `CREATE TABLE IF NOT EXISTS bot_config (chave TEXT PRIMARY KEY, valor TEXT)`,
+    const legado = await db.get(
+      `SELECT valor FROM bot_config WHERE chave = 'ultimo_id_aliados'`,
     );
-  } catch (err) {
-    console.error("❌ Erro ao inicializar tabela bot_config:", err);
-    return;
+    if (legado?.valor) {
+      await db.run(
+        `INSERT OR IGNORE INTO config (chave, valor) VALUES ('ultimo_id_aliados', ?)`,
+        [legado.valor],
+      );
+    }
+  } catch (e) {}
+
+  if (monitoramentoIntervalId) {
+    clearInterval(monitoramentoIntervalId);
   }
 
-  setInterval(async () => {
+  monitoramentoIntervalId = setInterval(async () => {
     try {
       const dados = lerJsonAliados();
       if (!dados || !dados.ultima_atualizacao) return;
 
-      const db = getDb();
       const idAtual = String(dados.ultima_atualizacao.id);
       const row = await db.get(
-        `SELECT valor FROM bot_config WHERE chave = 'ultimo_id_aliados'`,
+        `SELECT valor FROM config WHERE chave = 'ultimo_id_aliados'`,
       );
       const idSalvo = row ? row.valor : null;
 
       if (!idSalvo) {
         await db.run(
-          `INSERT OR REPLACE INTO bot_config (chave, valor) VALUES ('ultimo_id_aliados', ?)`,
+          `INSERT OR REPLACE INTO config (chave, valor) VALUES ('ultimo_id_aliados', ?)`,
           [idAtual],
         );
         return;
@@ -94,8 +104,9 @@ async function iniciarMonitoramentoAliados(client) {
         try {
           await client.sendMessage(GRUPO_ALIADOS_ID, mensagem);
           await db.run(
-            `UPDATE bot_config SET valor = ? WHERE chave = 'ultimo_id_aliados'`,
-            [idAtual],
+            `INSERT INTO config (chave, valor) VALUES ('ultimo_id_aliados', ?)
+             ON CONFLICT(chave) DO UPDATE SET valor = ?`,
+            [idAtual, idAtual],
           );
         } catch (sendErr) {
           console.error(

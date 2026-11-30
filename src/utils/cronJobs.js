@@ -10,6 +10,7 @@ const {
 
 let ultimaLimpeza = "";
 let ultimaVerificacaoRSS = 0;
+let cronIntervalId = null;
 const INTERVALO_RSS_MS = 30 * 60 * 1000;
 
 async function limparCacheHltv() {
@@ -20,7 +21,11 @@ async function limparCacheHltv() {
 }
 
 function iniciarCronJobs(client) {
-  setInterval(async () => {
+  if (cronIntervalId) {
+    clearInterval(cronIntervalId);
+  }
+
+  cronIntervalId = setInterval(async () => {
     try {
       const agora = new Date();
       const horaAtual =
@@ -87,7 +92,7 @@ function iniciarCronJobs(client) {
         if (partida.data_partida && partida.data_partida !== dataHoje) continue;
         if (partida.horario > horaAtual) continue;
 
-        const idDoGrupo = partida.grupo_id || partida.group_id;
+        const idDoGrupo = partida.group_id || partida.grupo_id;
 
         if (!idDoGrupo) {
           console.log(
@@ -99,7 +104,8 @@ function iniciarCronJobs(client) {
 
         const chat = await client.getChatById(idDoGrupo);
         const titulares = await jogadorService.getTitulares(partida.id);
-        const limiteJogadores = partida.tipo === "MIX" ? 10 : 5;
+        const limiteJogadores =
+          partida.max_players || (partida.tipo === "MIX" ? 10 : 5);
         const tipo = partida.tipo;
 
         const mentionsIds = titulares
