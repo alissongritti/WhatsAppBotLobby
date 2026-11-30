@@ -1,7 +1,10 @@
 const partidaService = require("../services/partidaService");
 const jogadorService = require("../services/jogadorService");
 const statsService = require("../services/statsService");
-const { gerarListaTexto } = require("../utils/listFormatter");
+const {
+  gerarListaTexto,
+  resolverNomeJogador,
+} = require("../utils/listFormatter");
 const { dataDeHoje } = require("../utils/timeParser");
 const grupoService = require("../services/grupoService");
 
@@ -10,6 +13,23 @@ const jogadoresEmOperacao = new Set();
 const DEBOUNCE_MS = 3000;
 
 const MAX_SUPLENTES = 5;
+
+function normalizarParaComparacao(texto) {
+  return (texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function sanitizarNickComplete(texto) {
+  if (!texto) return "";
+  return texto
+    .replace(/[\r\n]+/g, " ")
+    .replace(/@/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function bloquearJogador(senderId) {
   if (jogadoresEmOperacao.has(senderId)) return false;
@@ -93,6 +113,32 @@ async function entrar({ msg, chat, parametro, senderId, nome, groupId }) {
 
     await chat.sendMessage(textoFinal);
   } else {
+    // Prioridade para membro real do grupo: substitui o complete mais recente, se houver
+    const completeRemovido = await jogadorService.removerCompleteMaisRecente(
+      partidaAlvo.id,
+    );
+
+    if (completeRemovido) {
+      await jogadorService.adicionarJogador(partidaAlvo.id, senderId, "TITULAR");
+
+      let textoFinal = await gerarListaTexto(
+        partidaAlvo.id,
+        maxPlayers,
+        dataHoje,
+      );
+      textoFinal += `\n🔄 *${nome}* entrou no lugar do complete *${completeRemovido.nick_complete}*!`;
+      textoFinal += `\n🔥 *LOBBY FECHADA! BORA PRO JOGO!* 🔥`;
+      if (partidaAlvo.horario) {
+        textoFinal += `\n⏰ Te espero no server às *${partidaAlvo.horario}*!`;
+      }
+      if (linkDiscord) {
+        textoFinal += `\n🎧 Bora para o discord - ${linkDiscord}`;
+      }
+
+      await chat.sendMessage(textoFinal);
+      return;
+    }
+
     // Trava de limite de suplentes
     const suplentes = await jogadorService.getSuplentes(partidaAlvo.id);
     if (suplentes.length >= MAX_SUPLENTES) {
@@ -225,8 +271,10 @@ async function sair({ msg, chat, parametro, senderId, nome, groupId }) {
     }
   }
 
-  const temAlguem = await jogadorService.temAlguemNaPartida(partidaAlvo.id);
-  if (!temAlguem) {
+  const temAlguemReal = await jogadorService.temJogadorRealNaPartida(
+    partidaAlvo.id,
+  );
+  if (!temAlguemReal) {
     await partidaService.cancelarPartida(partidaAlvo.id);
     return chat.sendMessage(
       `💀 Todo mundo arregou. A partida #${partidaAlvo.numero_lobby} foi cancelada!`,
@@ -253,16 +301,26 @@ async function sair({ msg, chat, parametro, senderId, nome, groupId }) {
 }
 
 // ─── COMANDO: !kick (REMOVER) ─────────────────────────────────────────────────
-async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
+async function kick({
+  msg,
+  chat,
+  parametro,
+  senderId,
+  isSuperAdmin,
+  groupId,
+  mentionedIds,
+}) {
   if (!parametro)
     return msg.reply(
-      "⚠️ Use *!kick [posição]* ou *!kick @jogador*\nExemplos: *!kick 2* ou *!kick @Fulano*",
+      "⚠️ Use *!kick [posição]*, *!kick [nick]* ou *!kick @jogador*\nExemplos: *!kick 2*, *!kick FalleN* ou *!kick @Fulano*",
     );
 
   const abertas = await partidaService.getPartidasAbertas(groupId);
   if (abertas.length === 0) return msg.reply("❌ Nenhuma lobby aberta.");
 
-  const isSuperAdmin = senderId === process.env.ADMIN_WA_ID;
+  const ehSuperAdmin = Boolean(
+    isSuperAdmin || senderId === process.env.ADMIN_WA_ID,
+  );
   let isGroupAdmin = false;
   try {
     const participant = chat.participants.find(
@@ -272,7 +330,7 @@ async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
       participant && (participant.isAdmin || participant.isSuperAdmin);
   } catch (e) {}
 
-  const temPermissao = isSuperAdmin || isGroupAdmin;
+  const temPermissao = ehSuperAdmin || isGroupAdmin;
   const lobbyDoSender = abertas.find((p) => p.criador_id === senderId);
 
   let partidaAlvo = null;
@@ -289,9 +347,13 @@ async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
       partidaAlvo = lobbyDoSender;
     } else if (temPermissao) {
       const tokens = parametro.trim().split(/\s+/);
-      const lobbyNum = parseInt(tokens[tokens.length - 1]);
+      const lobbyNum = parseInt(tokens[tokens.length - 1], 10);
 
-      if (!isNaN(lobbyNum) && tokens.length > 1) {
+      if (
+        tokens.length > 1 &&
+        /^\d+$/.test(tokens[tokens.length - 1]) &&
+        !isNaN(lobbyNum)
+      ) {
         partidaAlvo = abertas.find((p) => p.numero_lobby === lobbyNum) ?? null;
         if (!partidaAlvo)
           return msg.reply(
@@ -319,11 +381,12 @@ async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
   let jogadorAlvo = null;
   let posicao = null;
 
-  const posicaoTentativa = parseInt(parametro);
+  const paramLimpo = parametro.trim();
+  const ehNumeroPosicao = /^\d+$/.test(paramLimpo);
   const temMencao = mentionedIds && mentionedIds.length > 0;
 
-  if (!isNaN(posicaoTentativa)) {
-    posicao = posicaoTentativa;
+  if (ehNumeroPosicao) {
+    posicao = parseInt(paramLimpo, 10);
     if (posicao < 1 || posicao > partidaAlvo.max_players)
       return msg.reply(`⚠️ Posição inválida (1 a ${partidaAlvo.max_players}).`);
 
@@ -337,29 +400,54 @@ async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
         "⚠️ Esse jogador não está na lista de titulares desta lobby.",
       );
   } else {
-    return msg.reply(
-      "⚠️ Formato inválido. Use *!kick 2* (posição) ou *!kick @Fulano* (menção).",
+    const alvoNormalizado = normalizarParaComparacao(
+      paramLimpo.replace(/@/g, ""),
     );
+    const idxComplete = titulares.findIndex(
+      (t) =>
+        (t.is_complete === 1 || t.jogador_id.startsWith("complete_")) &&
+        normalizarParaComparacao(t.nick_complete) === alvoNormalizado,
+    );
+
+    if (idxComplete !== -1) {
+      jogadorAlvo = titulares[idxComplete];
+      posicao = idxComplete + 1;
+    } else {
+      return msg.reply(
+        "⚠️ Jogador não encontrado. Use *!kick [posição]*, *!kick [nick do complete]* ou *!kick @Fulano*.",
+      );
+    }
   }
 
   if (jogadorAlvo.jogador_id === senderId)
     return msg.reply("Usa o comando *!sair* para sair da lista.");
+
+  const ehCompleteAlvo =
+    jogadorAlvo.is_complete === 1 ||
+    jogadorAlvo.jogador_id.startsWith("complete_");
+
+  let nomeKickado = "Jogador";
+  if (ehCompleteAlvo) {
+    nomeKickado = jogadorAlvo.nick_complete || "Complete";
+  } else {
+    const nickKickado = await jogadorService.getNick(jogadorAlvo.jogador_id);
+    nomeKickado = nickKickado ? nickKickado.nome : "Jogador";
+  }
 
   await jogadorService.removerJogadorPartida(
     partidaAlvo.id,
     jogadorAlvo.jogador_id,
   );
 
-  const temAlguem = await jogadorService.temAlguemNaPartida(partidaAlvo.id);
-  if (!temAlguem) {
+  const temAlguemReal = await jogadorService.temJogadorRealNaPartida(
+    partidaAlvo.id,
+  );
+  if (!temAlguemReal) {
     await partidaService.cancelarPartida(partidaAlvo.id);
     return chat.sendMessage(
       `👢 Lobby #${partidaAlvo.numero_lobby} cancelada após o kick.`,
     );
   }
-
-  const nickKickado = await jogadorService.getNick(jogadorAlvo.jogador_id);
-  const nomeKickado = nickKickado ? nickKickado.nome : "Jogador";
 
   const promovidoId = await jogadorService.promoverPrimeiroSuplente(
     partidaAlvo.id,
@@ -385,6 +473,149 @@ async function kick({ msg, chat, parametro, senderId, groupId, mentionedIds }) {
   }
 
   await chat.sendMessage(textoKick);
+}
+
+// ─── COMANDO: !complete (ADICIONAR COMPLETE) ──────────────────────────────────
+async function adicionarComplete({
+  msg,
+  chat,
+  parametro,
+  senderId,
+  isSuperAdmin,
+  groupId,
+}) {
+  // 1. Partida ativa
+  const abertas = await partidaService.getPartidasAbertas(groupId);
+  if (abertas.length === 0) {
+    return msg.reply(
+      "❌ Nenhuma partida aberta no momento. Envia *!lobby* ou *!mix* para criar uma!",
+    );
+  }
+
+  const ehSuperAdmin = Boolean(isSuperAdmin);
+  let partidaAlvo = null;
+  let nickBruto = parametro || "";
+
+  if (abertas.length === 1) {
+    partidaAlvo = abertas[0];
+  } else {
+    const lobbyDoSender = abertas.find((p) => p.criador_id === senderId);
+    const tokens = nickBruto.trim().split(/\s+/);
+
+    if (
+      ehSuperAdmin &&
+      tokens.length > 1 &&
+      /^\d+$/.test(tokens[0]) &&
+      abertas.some((p) => p.numero_lobby === parseInt(tokens[0], 10))
+    ) {
+      const lobbyNum = parseInt(tokens[0], 10);
+      partidaAlvo = abertas.find((p) => p.numero_lobby === lobbyNum);
+      nickBruto = tokens.slice(1).join(" ");
+    } else if (lobbyDoSender) {
+      partidaAlvo = lobbyDoSender;
+    } else if (ehSuperAdmin) {
+      let aviso = `⚠️ Há ${abertas.length} partidas abertas. Especifique em qual adicionar o complete:\n\n`;
+      abertas.forEach((p) => {
+        const infoData = p.data_partida ? ` 📅 ${p.data_partida}` : "";
+        const infoHora = p.horario ? ` às ${p.horario}` : "";
+        aviso += `ID #${p.numero_lobby} - ${p.titulo} (${p.tipo})${infoData}${infoHora}\n`;
+      });
+      aviso += `\nExemplo: *!complete ${abertas[0].numero_lobby} FalleN*`;
+      return msg.reply(aviso);
+    } else {
+      return msg.reply(
+        "⛔ Sem permissão! Apenas o líder da sala ou um SuperAdmin pode adicionar completes.",
+      );
+    }
+  }
+
+  // 2. Permissão restrita
+  if (partidaAlvo.criador_id !== senderId && !ehSuperAdmin) {
+    return msg.reply(
+      "⛔ Sem permissão! Apenas o líder da sala ou um SuperAdmin pode adicionar completes.",
+    );
+  }
+
+  // 3. Sanitização e validação do nick
+  const nickLimpo = sanitizarNickComplete(nickBruto);
+  if (!nickLimpo) {
+    return msg.reply(
+      "⚠️ Informe o nick do complete. Exemplo: *!complete FalleN*",
+    );
+  }
+
+  if (nickLimpo.length < 2 || nickLimpo.length > 18) {
+    return msg.reply(
+      "⚠️ O nick do complete deve ter entre *2 e 18 caracteres*.",
+    );
+  }
+
+  // Bloqueio de nicks duplicados na mesma lista (case-insensitive)
+  const participantes = await jogadorService.getParticipantes(partidaAlvo.id);
+  const nickNormalizado = normalizarParaComparacao(nickLimpo);
+
+  for (const participante of participantes) {
+    const ehComplete =
+      participante.is_complete === 1 ||
+      participante.jogador_id.startsWith("complete_");
+    const nomeAtual = ehComplete
+      ? participante.nick_complete
+      : await resolverNomeJogador(participante.jogador_id);
+
+    if (nomeAtual && normalizarParaComparacao(nomeAtual) === nickNormalizado) {
+      return msg.reply(
+        `⚠️ Já existe um jogador chamado *${nickLimpo}* nesta lista!`,
+      );
+    }
+  }
+
+  // 4. Limite dinâmico por modo
+  const ehMix = (partidaAlvo.tipo || "").toUpperCase() === "MIX";
+  const maxCompletes = ehMix ? 5 : 2;
+  const qtdCompletes = await jogadorService.contarCompletesNaPartida(
+    partidaAlvo.id,
+  );
+
+  if (qtdCompletes >= maxCompletes) {
+    return msg.reply(
+      `⚠️ Limite de completes atingido para *${partidaAlvo.tipo}* (máximo *${maxCompletes}*).`,
+    );
+  }
+
+  // 5. Lotação da sala
+  const numTitulares = await partidaService.contarTitulares(partidaAlvo.id);
+  if (numTitulares >= partidaAlvo.max_players) {
+    return msg.reply(
+      `⚠️ A *${partidaAlvo.tipo} #${partidaAlvo.numero_lobby}* já atingiu o limite máximo de ${partidaAlvo.max_players} vagas!`,
+    );
+  }
+
+  // 6. Persistência e envio da lista atualizada
+  await jogadorService.adicionarCompleteNaPartida(partidaAlvo.id, nickLimpo);
+
+  const vagasRestantes = partidaAlvo.max_players - (numTitulares + 1);
+  const dataHoje = dataDeHoje();
+  const linkDiscord = await grupoService.obterDiscord(groupId);
+
+  let textoFinal = await gerarListaTexto(
+    partidaAlvo.id,
+    partidaAlvo.max_players,
+    dataHoje,
+  );
+
+  if (vagasRestantes === 0) {
+    textoFinal += `\n🔥 *LOBBY FECHADA! BORA PRO JOGO!* 🔥`;
+    if (partidaAlvo.horario) {
+      textoFinal += `\n⏰ Te espero no server às *${partidaAlvo.horario}*!`;
+    }
+    if (linkDiscord) {
+      textoFinal += `\n🎧 Bora para o discord - ${linkDiscord}`;
+    }
+  } else {
+    textoFinal += `\n✅ Complete *${nickLimpo}* adicionado! Restam *${vagasRestantes}* vaga${vagasRestantes > 1 ? "s" : ""}.`;
+  }
+
+  await chat.sendMessage(textoFinal);
 }
 
 // ─── HELPER: resolverPartidaAlvo ─────────────────────────────────────────────
@@ -425,4 +656,4 @@ async function resolverPartidaAlvo({ msg, parametro, groupId, acao }) {
   return null;
 }
 
-module.exports = { entrar, sair, kick, resolverPartidaAlvo };
+module.exports = { entrar, sair, kick, adicionarComplete, resolverPartidaAlvo };

@@ -1,7 +1,17 @@
 const { getDb } = require("../database");
 
 async function resolverNomeJogador(jogadorId) {
+  if (!jogadorId) return "Jogador";
+
   const db = getDb();
+  if (jogadorId.startsWith("complete_")) {
+    const completeRow = await db.get(
+      "SELECT nick_complete FROM jogadores_partida WHERE jogador_id = ? LIMIT 1",
+      [jogadorId],
+    );
+    return completeRow?.nick_complete || "Complete";
+  }
+
   const nickRow = await db.get("SELECT nome FROM nicks WHERE id = ?", [
     jogadorId,
   ]);
@@ -34,28 +44,34 @@ async function gerarListaTexto(partidaId, maxPlayers, dataHoje = null) {
   );
 
   const jogadores = await db.all(
-    "SELECT jogador_id FROM jogadores_partida WHERE partida_id = ? AND papel = 'TITULAR' ORDER BY id ASC",
+    "SELECT jogador_id, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? AND papel = 'TITULAR' ORDER BY id ASC",
     [partidaId],
   );
   const suplentes = await db.all(
-    "SELECT jogador_id FROM jogadores_partida WHERE partida_id = ? AND papel = 'SUPLENTE' ORDER BY id ASC",
+    "SELECT jogador_id, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? AND papel = 'SUPLENTE' ORDER BY id ASC",
     [partidaId],
   );
 
-  const todosIds = [...jogadores, ...suplentes].map((j) => j.jogador_id);
-  const placeholders = todosIds.map(() => "?").join(",");
+  const idsReais = [...jogadores, ...suplentes]
+    .filter((j) => j.is_complete !== 1 && !j.jogador_id.startsWith("complete_"))
+    .map((j) => j.jogador_id);
+  const placeholders = idsReais.map(() => "?").join(",");
   const nicksRows =
-    todosIds.length > 0
+    idsReais.length > 0
       ? await db.all(
           `SELECT id, nome FROM nicks WHERE id IN (${placeholders})`,
-          todosIds,
+          idsReais,
         )
       : [];
 
   const nicksMap = Object.fromEntries(nicksRows.map((r) => [r.id, r.nome]));
-  const resolverNome = async (jogadorId) => {
-    if (nicksMap[jogadorId]) return nicksMap[jogadorId];
-    return resolverNomeJogador(jogadorId);
+  const resolverNome = async (jogador) => {
+    if (jogador.is_complete === 1 || jogador.jogador_id.startsWith("complete_")) {
+      const nick = jogador.nick_complete || "Complete";
+      return `${nick} [Complete]`;
+    }
+    if (nicksMap[jogador.jogador_id]) return nicksMap[jogador.jogador_id];
+    return resolverNomeJogador(jogador.jogador_id);
   };
 
   let texto = "";
@@ -83,7 +99,7 @@ async function gerarListaTexto(partidaId, maxPlayers, dataHoje = null) {
 
   for (let i = 0; i < maxPlayers; i++) {
     if (jogadores[i]) {
-      const nome = await resolverNome(jogadores[i].jogador_id);
+      const nome = await resolverNome(jogadores[i]);
       texto += `${i + 1}. ${nome}\n`;
     } else {
       texto += `${i + 1}. \n`;
@@ -93,7 +109,7 @@ async function gerarListaTexto(partidaId, maxPlayers, dataHoje = null) {
   if (suplentes.length > 0) {
     texto += `\n🔄 *SUPLENTES:*\n`;
     for (let i = 0; i < suplentes.length; i++) {
-      const nome = await resolverNome(suplentes[i].jogador_id);
+      const nome = await resolverNome(suplentes[i]);
       texto += `S${i + 1}. ${nome}\n`;
     }
   }

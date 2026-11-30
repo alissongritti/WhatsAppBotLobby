@@ -16,9 +16,46 @@ async function setNick(jogadorId, nome) {
 async function adicionarJogador(partidaId, jogadorId, papel = "TITULAR") {
   const db = getDb();
   await db.run(
-    "INSERT INTO jogadores_partida (partida_id, jogador_id, papel) VALUES (?, ?, ?)",
+    "INSERT INTO jogadores_partida (partida_id, jogador_id, papel, is_complete) VALUES (?, ?, ?, 0)",
     [partidaId, jogadorId, papel],
   );
+}
+
+async function adicionarCompleteNaPartida(partidaId, nick) {
+  const db = getDb();
+  const syntheticId = `complete_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  await db.run(
+    `INSERT INTO jogadores_partida (partida_id, jogador_id, papel, is_complete, nick_complete)
+     VALUES (?, ?, 'TITULAR', 1, ?)`,
+    [partidaId, syntheticId, nick],
+  );
+  return syntheticId;
+}
+
+async function contarCompletesNaPartida(partidaId) {
+  const db = getDb();
+  const row = await db.get(
+    `SELECT COUNT(id) as count
+     FROM jogadores_partida
+     WHERE partida_id = ? AND (is_complete = 1 OR jogador_id LIKE 'complete_%')`,
+    [partidaId],
+  );
+  return row.count;
+}
+
+async function removerCompleteMaisRecente(partidaId) {
+  const db = getDb();
+  const complete = await db.get(
+    `SELECT id, jogador_id, nick_complete
+     FROM jogadores_partida
+     WHERE partida_id = ? AND papel = 'TITULAR' AND (is_complete = 1 OR jogador_id LIKE 'complete_%')
+     ORDER BY id DESC LIMIT 1`,
+    [partidaId],
+  );
+  if (!complete) return null;
+
+  await db.run("DELETE FROM jogadores_partida WHERE id = ?", [complete.id]);
+  return complete;
 }
 
 async function removerJogador(registroId) {
@@ -37,15 +74,23 @@ async function removerJogadorPartida(partidaId, jogadorId) {
 async function getRegistroJogador(partidaId, jogadorId) {
   const db = getDb();
   return db.get(
-    "SELECT id, papel FROM jogadores_partida WHERE partida_id = ? AND jogador_id = ?",
+    "SELECT id, papel, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? AND jogador_id = ?",
     [partidaId, jogadorId],
+  );
+}
+
+async function getParticipantes(partidaId) {
+  const db = getDb();
+  return db.all(
+    "SELECT id, jogador_id, papel, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? ORDER BY id ASC",
+    [partidaId],
   );
 }
 
 async function getTitulares(partidaId) {
   const db = getDb();
   return db.all(
-    "SELECT jogador_id FROM jogadores_partida WHERE partida_id = ? AND papel = 'TITULAR' ORDER BY id ASC",
+    "SELECT id, jogador_id, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? AND papel = 'TITULAR' ORDER BY id ASC",
     [partidaId],
   );
 }
@@ -53,7 +98,7 @@ async function getTitulares(partidaId) {
 async function getSuplentes(partidaId) {
   const db = getDb();
   return db.all(
-    "SELECT id, jogador_id FROM jogadores_partida WHERE partida_id = ? AND papel = 'SUPLENTE' ORDER BY id ASC",
+    "SELECT id, jogador_id, is_complete, nick_complete FROM jogadores_partida WHERE partida_id = ? AND papel = 'SUPLENTE' ORDER BY id ASC",
     [partidaId],
   );
 }
@@ -83,7 +128,12 @@ async function passarCoroa(partidaId, novoAdminId) {
 async function getProximoTitular(partidaId) {
   const db = getDb();
   return db.get(
-    "SELECT jogador_id FROM jogadores_partida WHERE partida_id = ? AND papel = 'TITULAR' ORDER BY id ASC LIMIT 1",
+    `SELECT jogador_id
+     FROM jogadores_partida
+     WHERE partida_id = ? AND papel = 'TITULAR'
+       AND COALESCE(is_complete, 0) = 0
+       AND jogador_id NOT LIKE 'complete_%'
+     ORDER BY id ASC LIMIT 1`,
     [partidaId],
   );
 }
@@ -92,6 +142,19 @@ async function temAlguemNaPartida(partidaId) {
   const db = getDb();
   const row = await db.get(
     "SELECT id FROM jogadores_partida WHERE partida_id = ?",
+    [partidaId],
+  );
+  return !!row;
+}
+
+async function temJogadorRealNaPartida(partidaId) {
+  const db = getDb();
+  const row = await db.get(
+    `SELECT id
+     FROM jogadores_partida
+     WHERE partida_id = ?
+       AND COALESCE(is_complete, 0) = 0
+       AND jogador_id NOT LIKE 'complete_%'`,
     [partidaId],
   );
   return !!row;
@@ -119,15 +182,20 @@ module.exports = {
   getNick,
   setNick,
   adicionarJogador,
+  adicionarCompleteNaPartida,
+  contarCompletesNaPartida,
+  removerCompleteMaisRecente,
   removerJogador,
   removerJogadorPartida,
   getRegistroJogador,
+  getParticipantes,
   getTitulares,
   getSuplentes,
   promoverPrimeiroSuplente,
   passarCoroa,
   getProximoTitular,
   temAlguemNaPartida,
+  temJogadorRealNaPartida,
   silenciarJogador,
   notificarJogador,
   getSilenciados,

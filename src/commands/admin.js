@@ -36,7 +36,9 @@ async function start({ msg, chat, senderId, groupId, isSuperAdmin }) {
   }
 
   const titulares = await jogadorService.getTitulares(partida.id);
-  const ids = titulares.map((t) => t.jogador_id);
+  const ids = titulares
+    .filter((t) => t.is_complete !== 1 && !t.jogador_id.startsWith("complete_"))
+    .map((t) => t.jogador_id);
 
   await partidaService.concluirPartida(partida.id);
   await statsService.registrarPartidaJogada(ids);
@@ -139,6 +141,9 @@ async function horario({
   const conflitantes = [];
 
   for (const titular of titulares) {
+    if (titular.is_complete === 1 || titular.jogador_id.startsWith("complete_")) {
+      continue;
+    }
     const conflito = await partidaService.verificarConflitoDeHorario(
       groupId,
       titular.jogador_id,
@@ -166,7 +171,9 @@ async function horario({
 
   await partidaService.atualizarHorario(partida.id, horarioFormatado);
 
-  const mentionsIds = titulares.map((t) => t.jogador_id);
+  const mentionsIds = titulares
+    .filter((t) => t.is_complete !== 1 && !t.jogador_id.startsWith("complete_"))
+    .map((t) => t.jogador_id);
   await mencionarJogadores(
     chat,
     `⏰ O horário da partida #${partida.numero_lobby} foi alterado para *${horarioFormatado}* pelo dono da sala!`,

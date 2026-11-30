@@ -1,12 +1,17 @@
 const { getDb } = require("../database");
 
 async function registrarPartidaJogada(jogadorIds) {
+  const idsReais = (jogadorIds || []).filter(
+    (id) => id && !id.startsWith("complete_"),
+  );
+  if (idsReais.length === 0) return;
+
   const db = getDb();
 
   // Usa transação para garantir que todos os updates sejam atômicos
   await db.run("BEGIN TRANSACTION");
   try {
-    for (const id of jogadorIds) {
+    for (const id of idsReais) {
       await db.run(
         `INSERT INTO estatisticas (id, partidas_jogadas, arregadas)
          VALUES (?, 1, 0)
@@ -22,6 +27,7 @@ async function registrarPartidaJogada(jogadorIds) {
 }
 
 async function registrarArregada(jogadorId) {
+  if (!jogadorId || jogadorId.startsWith("complete_")) return;
   const db = getDb();
   await db.run(
     `INSERT INTO estatisticas (id, partidas_jogadas, arregadas)

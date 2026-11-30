@@ -38,6 +38,8 @@ async function iniciarBanco() {
       partida_id INTEGER NOT NULL,
       jogador_id TEXT NOT NULL,
       papel TEXT DEFAULT 'TITULAR',
+      is_complete INTEGER DEFAULT 0,
+      nick_complete TEXT,
       FOREIGN KEY(partida_id) REFERENCES partidas(id) ON DELETE CASCADE
     );
 
@@ -107,6 +109,16 @@ async function iniciarBanco() {
   } catch (e) {}
   try {
     await db.exec("ALTER TABLE partidas ADD COLUMN data_partida TEXT");
+  } catch (e) {}
+  try {
+    await db.exec(
+      "ALTER TABLE jogadores_partida ADD COLUMN is_complete INTEGER DEFAULT 0",
+    );
+  } catch (e) {}
+  try {
+    await db.exec(
+      "ALTER TABLE jogadores_partida ADD COLUMN nick_complete TEXT",
+    );
   } catch (e) {}
 
   console.log("📦 Banco de dados SQLite conectado e pronto!");

@@ -28,6 +28,7 @@ const COMMAND_ALIASES = {
   "!silenciar": "!silenciar",
   "!notificar": "!notificar",
   "!kick": "!kick",
+  "!complete": "!complete",
   "!discord": "!discord",
   "!setdiscord": "!setdiscord",
   "!jogos": "!jogos",

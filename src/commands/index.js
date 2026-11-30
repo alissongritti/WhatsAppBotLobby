@@ -22,6 +22,7 @@ const COMMAND_MAP = {
   "!silenciar": miscCmd.silenciar,
   "!notificar": miscCmd.notificar,
   "!kick": playerCmd.kick,
+  "!complete": playerCmd.adicionarComplete,
   "!setdiscord": adminCmd.setDiscord,
   "!discord": adminCmd.consultarDiscord,
   "!jogos": hltvCmd.listarJogos,

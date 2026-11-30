@@ -104,7 +104,8 @@ async function comandos({ chat }) {
     "*!titulo [nome]* - Atualiza o título.",
     "*!start* - Fecha a lista e pontua titulares.",
     "*!cancelar* - Derruba a lista.",
-    "*!kick [posição]* - Remove jogador ausente.",
+    "*!complete <nick>* - Adiciona um complete na lista.",
+    "*!kick [posição/nick]* - Remove jogador ou complete.",
     "*!setdiscord [link]* - Adiciona o link do Discord.",
   ].join("\n");
 

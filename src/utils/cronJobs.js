@@ -102,11 +102,15 @@ function iniciarCronJobs(client) {
         const limiteJogadores = partida.tipo === "MIX" ? 10 : 5;
         const tipo = partida.tipo;
 
-        const mentionsIds = titulares.map((t) => t.jogador_id);
+        const mentionsIds = titulares
+          .filter(
+            (t) => t.is_complete !== 1 && !t.jogador_id.startsWith("complete_"),
+          )
+          .map((t) => t.jogador_id);
 
         if (titulares.length >= limiteJogadores) {
           // ─── START AUTOMÁTICO ────────────────────────────────────────────
-          const ids = titulares.map((t) => t.jogador_id);
+          const ids = mentionsIds;
           await partidaService.concluirPartida(partida.id);
           await statsService.registrarPartidaJogada(ids);
 
