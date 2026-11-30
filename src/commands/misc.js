@@ -99,6 +99,7 @@ async function comandos({ chat }) {
     "*!resultadosbr* - Consulta os resultados dos jogos brasileiros do dia.",
     "*!novidades* - Mostra a última atualização oficial do CS2 (Patch Notes).",
     "*!aliados* - Mostra a última atualização do Aliados Gaming.",
+    "*!config <jogador>* - Configurações de periféricos/crosshair de um pro (ex: !config fallen).",
     "",
     "⚙️ *Gerenciamento:*",
     "*!horario [hora]* - Atualiza o horário.",

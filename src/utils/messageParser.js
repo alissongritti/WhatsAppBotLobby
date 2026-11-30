@@ -40,6 +40,9 @@ const COMMAND_ALIASES = {
   "!novidades": "!novidades",
   "!atualizarjogos": "!atualizarjogos",
   "!aliados": "!aliados",
+  "!config": "!config",
+  "!settings": "!config",
+  "!cfg": "!config",
   // Comandos exclusivos do owner (DM) — precisam estar aqui para o parse funcionar
   "!grupos": "!grupos",
   "!revogar": "!revogar",

@@ -3,6 +3,7 @@ const playerCmd = require("./player");
 const adminCmd = require("./admin");
 const miscCmd = require("./misc");
 const hltvCmd = require("./hltvCmd");
+const proCmd = require("./proCmd");
 const ownerCmd = require("./ownerCommands");
 const grupoService = require("../services/grupoService");
 const { responderComandoAliados } = require("../services/aliadosUpdates");
@@ -33,6 +34,9 @@ const COMMAND_MAP = {
   "!novidades": hltvCmd.listarNovidades,
   "!atualizarjogos": hltvCmd.atualizarJogosAdmin,
   "!aliados": responderComandoAliados,
+  "!config": proCmd.config,
+  "!settings": proCmd.config,
+  "!cfg": proCmd.config,
 };
 
 // Comandos exclusivos do owner no privado
