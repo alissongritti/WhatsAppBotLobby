@@ -89,6 +89,12 @@ async function iniciarBanco() {
       id           TEXT PRIMARY KEY,
       atribuido_em DATETIME DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS pro_settings (
+      slug          TEXT PRIMARY KEY,
+      dados_json    TEXT NOT NULL,
+      atualizado_em INTEGER NOT NULL
+    );
   `);
 
   await db.exec("PRAGMA foreign_keys = ON;");

@@ -4,22 +4,22 @@
  * proSettingsService.js
  *
  * Busca as configurações de periféricos e crosshair de jogadores profissionais
- * de CS2 no site prosettings.net/lists/cs2/{slug}/.
+ * de CS2 no site prosettings.net/players/{slug}/.
  *
- * Estratégia anti-Cloudflare:
- *   1. Primeira tentativa com axios + headers de browser realistas.
- *   2. Se receber 403 / HTML de challenge → retorna erro amigável com link direto.
- *
- * Cache: SQLite (tabela `config`) com TTL de 24h, chave `prosettings_cache_{slug}`.
+ * Estratégia anti-Cloudflare + Banco de Dados:
+ *   - Persiste na tabela `pro_settings` com TTL de 30 dias (1x por mês sob demanda).
+ *   - Consultas dentro do prazo retornam direto do SQLite sem bater no site.
+ *   - Se passar de 30 dias (ou se um admin forçar atualização) e o site falhar
+ *     (403 Cloudflare / timeout), retorna os dados antigos do banco como fallback.
  */
 
 const axios = require('axios');
 const cheerio = require('cheerio');
-const { getDb } = require('../database');
+const database = require('../database');
 
 // ─── Constantes ────────────────────────────────────────────────────────────────
-const BASE_URL = 'https://prosettings.net/lists/cs2/';
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas
+const BASE_URL = 'https://prosettings.net/players/';
+const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias (1x por mês)
 const REQUEST_TIMEOUT_MS = 15_000;
 
 // Headers que imitam um browser real (mitiga o WAF básico do Cloudflare)
@@ -47,7 +47,7 @@ const BROWSER_HEADERS = {
  * Ex: "FalleN", "fallen br", "s1mple!" → "fallen", "fallen-br", "s1mple"
  */
 function normalizarSlug(entrada) {
-  return entrada
+  return String(entrada || '')
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9\s-]/g, '')   // remove chars especiais
@@ -56,43 +56,43 @@ function normalizarSlug(entrada) {
     .replace(/^-|-$/g, '');          // remove hífens nas pontas
 }
 
-/**
- * Lê linha limpa de texto de um elemento cheerio.
- */
-function textoLimpo($, seletor, contexto) {
-  return $(seletor, contexto).first().text().trim().replace(/\s+/g, ' ') || '—';
+function formatarData(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
-// ─── Cache ─────────────────────────────────────────────────────────────────────
+// ─── Banco de Dados (tabela pro_settings) ─────────────────────────────────────
 
-async function lerCache(slug) {
+async function lerDoBanco(slug) {
   try {
-    const db = getDb();
-    const chave = `prosettings_cache_${slug}`;
-    const row = await db.get('SELECT valor FROM config WHERE chave = ?', [chave]);
+    const db = database.getDb();
+    const row = await db.get(
+      'SELECT dados_json, atualizado_em FROM pro_settings WHERE slug = ?',
+      [slug]
+    );
     if (!row) return null;
 
-    const payload = JSON.parse(row.valor);
-    if (Date.now() - payload.ts > CACHE_TTL_MS) return null; // expirado
-
-    return payload.dados;
+    return {
+      dados: JSON.parse(row.dados_json),
+      atualizadoEm: row.atualizado_em,
+    };
   } catch {
     return null;
   }
 }
 
-async function salvarCache(slug, dados) {
+async function salvarNoBanco(slug, dados) {
+  const agora = Date.now();
   try {
-    const db = getDb();
-    const chave = `prosettings_cache_${slug}`;
-    const valor = JSON.stringify({ ts: Date.now(), dados });
+    const db = database.getDb();
     await db.run(
-      'INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)',
-      [chave, valor]
+      'INSERT OR REPLACE INTO pro_settings (slug, dados_json, atualizado_em) VALUES (?, ?, ?)',
+      [slug, JSON.stringify(dados), agora]
     );
   } catch (err) {
-    console.warn('[proSettings] Erro ao salvar cache:', err.message);
+    console.warn('[proSettings] Erro ao salvar no banco:', err.message);
   }
+  return agora;
 }
 
 // ─── Parsing ───────────────────────────────────────────────────────────────────
@@ -114,30 +114,45 @@ function ehPaginaCloudflare(html) {
 
 /**
  * Tenta extrair um valor de tabela procurando o rótulo na primeira coluna.
- * Suporta tanto <table> quanto listas de definição <dl>.
+ * Faz match exato primeiro e depois por substring (case-insensitive).
  */
 function extrairCampoTabela($, secao, label) {
-  let valor = null;
+  if (!secao || secao.length === 0) return '—';
 
-  // Busca em <tr> onde o <th> ou primeiro <td> contém o label
+  const alvo = label.toLowerCase();
+  let valorExato = null;
+  let valorParcial = null;
+
   $('tr', secao).each((_, tr) => {
     const cells = $('th, td', tr);
     const titulo = cells.first().text().trim().toLowerCase();
-    if (titulo.includes(label.toLowerCase())) {
-      valor = cells.eq(1).text().trim() || cells.last().text().trim();
+    const conteudo = (cells.eq(1).text().trim() || cells.last().text().trim()).replace(/\s+/g, ' ');
+    if (!conteudo) return;
+
+    if (titulo === alvo) {
+      valorExato = conteudo;
       return false; // break
+    }
+    if (!valorParcial && titulo.includes(alvo)) {
+      valorParcial = conteudo;
     }
   });
 
-  if (!valor) {
-    // Fallback: procura qualquer elemento com data-label ou aria-label
-    $(`[data-label*="${label}" i], [aria-label*="${label}" i]`, secao).each((_, el) => {
-      valor = $(el).text().trim();
-      return false;
-    });
-  }
+  const encontrado = valorExato || valorParcial;
+  return encontrado && encontrado !== '' ? encontrado : '—';
+}
 
-  return valor && valor !== '' ? valor : '—';
+/**
+ * Localiza uma seção pelo seletor CSS principal ou fallback por heading (h2/h3).
+ */
+function obterSecao($, seletorCss, textoHeading) {
+  const porClasse = $(seletorCss).first();
+  if (porClasse.length > 0) return porClasse;
+
+  return $('h2, h3')
+    .filter((_, el) => $(el).text().toLowerCase().includes(textoHeading.toLowerCase()))
+    .first()
+    .parent();
 }
 
 /**
@@ -146,86 +161,98 @@ function extrairCampoTabela($, secao, label) {
 function parsearPagina(html, slug, url) {
   const $ = cheerio.load(html);
 
-  // Nome real do jogador (título da página)
   const nomeReal =
     $('h1').first().text().trim() ||
     $('title').text().split('|')[0].trim() ||
     slug;
 
-  // ── Mouse ──────────────────────────────────────────────────────────────────
-  // prosettings usa uma tabela com th "DPI", "Sensitivity", etc.
-  const secaoMouse = $('h2, h3').filter((_, el) =>
-    $(el).text().toLowerCase().includes('mouse')
-  ).first().parent();
+  // ── Intro (Time) ───────────────────────────────────────────────────────────
+  const secaoIntro = $('.intro_data').first();
+  const time = extrairCampoTabela($, secaoIntro, 'team');
 
-  const dpi        = extrairCampoTabela($, secaoMouse, 'dpi');
-  const sens       = extrairCampoTabela($, secaoMouse, 'sensitivity');
-  const edpi       = extrairCampoTabela($, secaoMouse, 'edpi');
-  const polling    = extrairCampoTabela($, secaoMouse, 'polling');
-  const rawInput   = extrairCampoTabela($, secaoMouse, 'raw input');
-  const accel      = extrairCampoTabela($, secaoMouse, 'acceleration');
-  const zoomSens   = extrairCampoTabela($, secaoMouse, 'zoom sensitivity');
+  // ── Mouse ──────────────────────────────────────────────────────────────────
+  const secaoMouse = obterSecao($, '.section--mouse', 'mouse');
+
+  const dpi       = extrairCampoTabela($, secaoMouse, 'dpi');
+  const sens      = extrairCampoTabela($, secaoMouse, 'sensitivity');
+  const edpi      = extrairCampoTabela($, secaoMouse, 'edpi');
+  const zoomSens  = extrairCampoTabela($, secaoMouse, 'zoom sensitivity');
+  let polling     = extrairCampoTabela($, secaoMouse, 'hz');
+  if (polling === '—') polling = extrairCampoTabela($, secaoMouse, 'polling');
+  const winSens   = extrairCampoTabela($, secaoMouse, 'windows sensitivity');
 
   // ── Crosshair ──────────────────────────────────────────────────────────────
-  const secaoCross = $('h2, h3').filter((_, el) =>
-    $(el).text().toLowerCase().includes('crosshair')
-  ).first().parent();
+  const secaoCross = obterSecao($, '.section--crosshair', 'crosshair');
 
-  const crossStyle  = extrairCampoTabela($, secaoCross, 'style');
-  const crossSize   = extrairCampoTabela($, secaoCross, 'size');
-  const crossGap    = extrairCampoTabela($, secaoCross, 'gap');
-  const crossColor  = extrairCampoTabela($, secaoCross, 'color');
-  const crossAlpha  = extrairCampoTabela($, secaoCross, 'alpha');
-  const crossThick  = extrairCampoTabela($, secaoCross, 'thickness');
+  const crossStyle = extrairCampoTabela($, secaoCross, 'style');
+  let crossSize    = extrairCampoTabela($, secaoCross, 'length');
+  if (crossSize === '—') crossSize = extrairCampoTabela($, secaoCross, 'size');
+  const crossGap   = extrairCampoTabela($, secaoCross, 'gap');
+  const crossThick = extrairCampoTabela($, secaoCross, 'thickness');
+  const crossDot   = extrairCampoTabela($, secaoCross, 'dot');
 
-  // Código do crosshair (campo especial — costuma ser uma string longa)
   let crossCode = extrairCampoTabela($, secaoCross, 'crosshair code');
-  if (crossCode === '—') crossCode = extrairCampoTabela($, secaoCross, 'code');
+  if (crossCode === '—') {
+    const htmlCross = secaoCross.html() || '';
+    const matchSecao = htmlCross.match(/CSGO-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}/);
+    const matchGlobal = !matchSecao
+      ? html.match(/CSGO-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}/)
+      : null;
+    crossCode = (matchSecao && matchSecao[0]) || (matchGlobal && matchGlobal[0]) || '—';
+  }
 
   // ── Vídeo ──────────────────────────────────────────────────────────────────
-  const secaoVideo = $('h2, h3').filter((_, el) =>
-    $(el).text().toLowerCase().includes('video') ||
-    $(el).text().toLowerCase().includes('vídeo')
-  ).first().parent();
+  const secaoVideo = obterSecao($, '.section--video', 'video');
 
-  const resolucao  = extrairCampoTabela($, secaoVideo, 'resolution');
-  const aspecto    = extrairCampoTabela($, secaoVideo, 'aspect ratio');
-  const scaling    = extrairCampoTabela($, secaoVideo, 'scaling');
+  const resolucao = extrairCampoTabela($, secaoVideo, 'resolution');
+  const aspecto   = extrairCampoTabela($, secaoVideo, 'aspect ratio');
+  const scaling   = extrairCampoTabela($, secaoVideo, 'scaling mode');
 
   // ── Viewmodel ──────────────────────────────────────────────────────────────
-  const secaoVM = $('h2, h3').filter((_, el) =>
-    $(el).text().toLowerCase().includes('viewmodel')
-  ).first().parent();
+  const secaoVM = obterSecao($, '.section--viewmodel', 'viewmodel');
 
-  const vmFov    = extrairCampoTabela($, secaoVM, 'fov');
-  const vmOffset = extrairCampoTabela($, secaoVM, 'offset');
-  const vmArms   = extrairCampoTabela($, secaoVM, 'arm');
+  const vmFov     = extrairCampoTabela($, secaoVM, 'fov');
+  const vmOffsetX = extrairCampoTabela($, secaoVM, 'offset x');
+  const vmOffsetY = extrairCampoTabela($, secaoVM, 'offset y');
+  const vmOffsetZ = extrairCampoTabela($, secaoVM, 'offset z');
+
+  const offsetParts = [vmOffsetX, vmOffsetY, vmOffsetZ].filter((v) => v !== '—');
+  const vmOffset =
+    offsetParts.length === 3
+      ? `X:${vmOffsetX} Y:${vmOffsetY} Z:${vmOffsetZ}`
+      : extrairCampoTabela($, secaoVM, 'offset');
 
   return {
     nome: nomeReal,
+    time,
     url,
-    mouse: { dpi, sens, edpi, polling, rawInput, accel, zoomSens },
-    crosshair: { style: crossStyle, size: crossSize, gap: crossGap, color: crossColor, alpha: crossAlpha, thickness: crossThick, code: crossCode },
+    mouse: { dpi, sens, edpi, polling, zoomSens, winSens },
+    crosshair: { style: crossStyle, size: crossSize, gap: crossGap, thickness: crossThick, dot: crossDot, code: crossCode },
     video: { resolucao, aspecto, scaling },
-    viewmodel: { fov: vmFov, offset: vmOffset, arms: vmArms },
+    viewmodel: { fov: vmFov, offset: vmOffset },
   };
 }
 
 // ─── Formatação para WhatsApp ──────────────────────────────────────────────────
 
-function formatarParaWhatsApp(cfg) {
+function formatarParaWhatsApp(cfg, opcoes = {}) {
+  const tituloTime = cfg.time && cfg.time !== '—' ? ` (${cfg.time})` : '';
+  const pollingFmt =
+    cfg.mouse.polling !== '—' && !cfg.mouse.polling.toLowerCase().includes('hz')
+      ? `${cfg.mouse.polling} Hz`
+      : cfg.mouse.polling;
+
   const linhas = [
-    `🎯 *${cfg.nome} — CS2 Pro Settings*`,
+    `🎯 *${cfg.nome}${tituloTime} — CS2 Pro Settings*`,
     `🔗 ${cfg.url}`,
     '',
     '🖱️ *Mouse*',
     `  DPI: *${cfg.mouse.dpi}*  |  Sens: *${cfg.mouse.sens}*  |  eDPI: *${cfg.mouse.edpi}*`,
-    `  Polling Rate: *${cfg.mouse.polling}*  |  Raw Input: *${cfg.mouse.rawInput}*`,
-    `  Aceleração: *${cfg.mouse.accel}*  |  Zoom Sens: *${cfg.mouse.zoomSens}*`,
+    `  Hz: *${pollingFmt}*  |  Zoom: *${cfg.mouse.zoomSens}*  |  Win Sens: *${cfg.mouse.winSens}*`,
     '',
     '➕ *Crosshair*',
-    `  Style: *${cfg.crosshair.style}*  |  Size: *${cfg.crosshair.size}*  |  Gap: *${cfg.crosshair.gap}*`,
-    `  Color: *${cfg.crosshair.color}*  |  Alpha: *${cfg.crosshair.alpha}*  |  Thickness: *${cfg.crosshair.thickness}*`,
+    `  Style: *${cfg.crosshair.style}*  |  Length: *${cfg.crosshair.size}*  |  Gap: *${cfg.crosshair.gap}*`,
+    `  Thickness: *${cfg.crosshair.thickness}*  |  Dot: *${cfg.crosshair.dot}*`,
   ];
 
   if (cfg.crosshair.code && cfg.crosshair.code !== '—') {
@@ -235,13 +262,19 @@ function formatarParaWhatsApp(cfg) {
   linhas.push(
     '',
     '🖥️ *Vídeo*',
-    `  Resolução: *${cfg.video.resolucao}*  |  Aspect Ratio: *${cfg.video.aspecto}*  |  Scaling: *${cfg.video.scaling}*`,
+    `  Resolução: *${cfg.video.resolucao}*  |  Aspect: *${cfg.video.aspecto}*  |  Scaling: *${cfg.video.scaling}*`,
     '',
     '👐 *Viewmodel*',
-    `  FOV: *${cfg.viewmodel.fov}*  |  Offset: *${cfg.viewmodel.offset}*  |  Arms: *${cfg.viewmodel.arms}*`,
-    '',
-    '_(Cache de 24h — use !config novamente para atualizar)_'
+    `  FOV: *${cfg.viewmodel.fov}*  |  Offset: *${cfg.viewmodel.offset}*`,
   );
+
+  if (opcoes.atualizadoEm) {
+    const dataFmt = formatarData(opcoes.atualizadoEm);
+    const nota = opcoes.fallback
+      ? `_(Salvo em ${dataFmt} — não foi possível atualizar do site agora)_`
+      : `_(Atualizado em ${dataFmt})_`;
+    linhas.push('', nota);
+  }
 
   return linhas.join('\n');
 }
@@ -249,11 +282,11 @@ function formatarParaWhatsApp(cfg) {
 // ─── Função principal ──────────────────────────────────────────────────────────
 
 /**
- * Busca as configurações do jogador.
+ * Busca as configurações do jogador (priorizando o banco SQLite).
  *
  * @param {string} entrada - Nome ou slug digitado pelo usuário
- * @param {{ axiosGet?: Function }} deps - Injeção de dependências (para testes)
- * @returns {{ texto: string, erro: boolean }}
+ * @param {{ forcarAtualizacao?: boolean, axiosGet?: Function }} deps
+ * @returns {Promise<{ texto: string, erro: boolean, origem?: 'banco'|'web'|'fallback' }>}
  */
 async function buscarConfigPro(entrada, deps = {}) {
   const slug = normalizarSlug(entrada);
@@ -265,17 +298,42 @@ async function buscarConfigPro(entrada, deps = {}) {
     };
   }
 
-  // 1. Verifica cache
-  const cached = await lerCache(slug);
-  if (cached) {
-    console.log(`[proSettings] Cache hit: ${slug}`);
-    return { texto: formatarParaWhatsApp(cached), erro: false };
+  const { forcarAtualizacao = false, axiosGet } = deps;
+
+  // 1. Verifica banco SQLite
+  const registro = await lerDoBanco(slug);
+  const cacheValido =
+    registro && Date.now() - registro.atualizadoEm <= CACHE_TTL_MS;
+
+  if (registro && cacheValido && !forcarAtualizacao) {
+    console.log(`[proSettings] Banco hit: ${slug}`);
+    return {
+      texto: formatarParaWhatsApp(registro.dados, { atualizadoEm: registro.atualizadoEm }),
+      erro: false,
+      origem: 'banco',
+    };
   }
 
   const url = `${BASE_URL}${slug}/`;
-  const get = deps.axiosGet || ((u, o) => axios.get(u, o));
+  const get = axiosGet || ((u, o) => axios.get(u, o));
 
-  // 2. Requisição HTTP
+  // Helper para fallback caso já exista dado salvo no banco
+  const retornarFallbackOuErro = (mensagemErro) => {
+    if (registro) {
+      console.warn(`[proSettings] Falha ao atualizar ${slug}; usando fallback do banco.`);
+      return {
+        texto: formatarParaWhatsApp(registro.dados, {
+          atualizadoEm: registro.atualizadoEm,
+          fallback: true,
+        }),
+        erro: false,
+        origem: 'fallback',
+      };
+    }
+    return { texto: mensagemErro, erro: true };
+  };
+
+  // 2. Requisição HTTP (só ocorre se não existe no banco, venceu 30 dias, ou admin forçou)
   let html;
   try {
     const resp = await get(url, {
@@ -289,39 +347,32 @@ async function buscarConfigPro(entrada, deps = {}) {
     const status = err.response?.status;
 
     if (status === 404) {
-      return {
-        texto:
-          `❌ Jogador *${slug}* não encontrado em prosettings.net.\n` +
+      return retornarFallbackOuErro(
+        `❌ Jogador *${slug}* não encontrado em prosettings.net.\n` +
           `Verifique o nome e tente novamente.\n` +
-          `🔗 Lista completa: https://prosettings.net/lists/cs2/`,
-        erro: true,
-      };
+          `🔗 Lista completa: https://prosettings.net/lists/cs2/`
+      );
     }
 
     if (status === 403 || status === 503) {
-      return {
-        texto:
-          `🛡️ O prosettings.net bloqueou a requisição (Cloudflare).\n` +
-          `Acesse diretamente: ${url}`,
-        erro: true,
-      };
+      return retornarFallbackOuErro(
+        `🛡️ O prosettings.net bloqueou a requisição (Cloudflare).\n` +
+          `Acesse diretamente: ${url}`
+      );
     }
 
     console.error('[proSettings] Erro na requisição:', err.message);
-    return {
-      texto: `❌ Não foi possível buscar as configs de *${slug}* agora. Tente em alguns minutos.`,
-      erro: true,
-    };
+    return retornarFallbackOuErro(
+      `❌ Não foi possível buscar as configs de *${slug}* agora. Tente em alguns minutos.`
+    );
   }
 
   // 3. Verifica challenge page
   if (ehPaginaCloudflare(html)) {
-    return {
-      texto:
-        `🛡️ O prosettings.net exibiu uma página de verificação (Cloudflare).\n` +
-        `Acesse diretamente: ${url}`,
-      erro: true,
-    };
+    return retornarFallbackOuErro(
+      `🛡️ O prosettings.net exibiu uma página de verificação (Cloudflare).\n` +
+        `Acesse diretamente: ${url}`
+    );
   }
 
   // 4. Parse
@@ -330,23 +381,27 @@ async function buscarConfigPro(entrada, deps = {}) {
     dados = parsearPagina(html, slug, url);
   } catch (err) {
     console.error('[proSettings] Erro no parse:', err.message);
-    return {
-      texto: `❌ Não consegui ler os dados da página de *${slug}*. O site pode ter mudado de layout.`,
-      erro: true,
-    };
+    return retornarFallbackOuErro(
+      `❌ Não consegui ler os dados da página de *${slug}*. O site pode ter mudado de layout.`
+    );
   }
 
-  // 5. Salva cache e retorna
-  await salvarCache(slug, dados);
+  // 5. Salva no banco e retorna
+  const atualizadoEm = await salvarNoBanco(slug, dados);
 
-  return { texto: formatarParaWhatsApp(dados), erro: false };
+  return {
+    texto: formatarParaWhatsApp(dados, { atualizadoEm }),
+    erro: false,
+    origem: 'web',
+  };
 }
 
 // ─── Exports ───────────────────────────────────────────────────────────────────
 module.exports = {
   buscarConfigPro,
-  normalizarSlug,     // exportado para testes
-  parsearPagina,      // exportado para testes
-  formatarParaWhatsApp, // exportado para testes
-  _internals: { ehPaginaCloudflare, extrairCampoTabela }, // para testes unitários
+  normalizarSlug,
+  parsearPagina,
+  formatarParaWhatsApp,
+  CACHE_TTL_MS,
+  _internals: { ehPaginaCloudflare, extrairCampoTabela, lerDoBanco, salvarNoBanco },
 };

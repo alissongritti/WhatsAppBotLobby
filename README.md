@@ -151,6 +151,7 @@ Qualquer número diferente de `ADMIN_WA_ID` que enviar mensagem no privado é ig
 | `!resultados` / `!resultadosbr`        | Resultados de CS2 do dia (geral / times brasileiros).                |
 | `!novidades`                           | Última atualização oficial do CS2 resumida por IA.                   |
 | `!aliados`                             | Mostra a última atualização do Aliados Gaming.                       |
+| `!config <jogador> [atualizar]` *(aliases: `!settings`, `!cfg`)* | Busca mouse, crosshair, vídeo e viewmodel de um pro no ProSettings.net (salvo no SQLite por 30 dias; `atualizar` restrito a Owner/SuperAdmin). |
 | `!comandos` *(alias: `!help`)*         | Lista todos os comandos disponíveis no grupo.                        |
 
 ---
@@ -333,6 +334,7 @@ Any private message from a number other than `ADMIN_WA_ID` is silently ignored.
 | `!resultados` / `!resultadosbr`         | Today's CS2 results (all / Brazilian teams).                          |
 | `!novidades`                            | Latest official CS2 update summarized by AI.                          |
 | `!aliados`                              | Shows the latest Aliados Gaming update.                               |
+| `!config <player> [atualizar]` *(aliases: `!settings`, `!cfg`)* | Fetches mouse, crosshair, video & viewmodel settings of a CS2 pro from ProSettings.net (stored in SQLite for 30 days; `atualizar` restricted to Owner/SuperAdmin). |
 | `!comandos` *(alias: `!help`)*          | Lists all available group commands.                                   |
 
 ---
