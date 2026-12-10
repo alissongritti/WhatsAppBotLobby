@@ -7,6 +7,8 @@ const {
   verificarNovaAtualizacao,
   getGruposAutorizados,
 } = require("../services/rssService");
+const cs2PanelService = require("../services/cs2PanelService");
+const externalRankService = require("../services/externalRankService");
 
 let ultimaLimpeza = "";
 let ultimaVerificacaoRSS = 0;
@@ -51,6 +53,77 @@ function iniciarCronJobs(client) {
         console.log(
           `🧹 [${dataDeHoje}] Vassoura passou! Lobbies sem data futura e cache HLTV limpos.`,
         );
+      }
+
+      // ---------------------------------------------------------
+      // 🔄 SYNC SEMANAL DE PATENTES + 📰 BOLETIM SEMANAL (Domingo — Grupo Aliados)
+      // ---------------------------------------------------------
+      const dataIsoHoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+
+      if (agora.getDay() === 0 && horaAtual === "19:50") {
+        try {
+          const db = getDb();
+          const aliadosGroupId = await cs2PanelService.getGrupoAliadosId();
+          const jaRodou = await db.get(
+            "SELECT valor FROM config WHERE chave = 'ultimo_sync_patentes_semanal'",
+          );
+          if (
+            aliadosGroupId &&
+            jaRodou?.valor !== dataIsoHoje &&
+            (await externalRankService.isSyncPatentesAutoAtivo())
+          ) {
+            await db.run(
+              `INSERT INTO config (chave, valor) VALUES ('ultimo_sync_patentes_semanal', ?)
+               ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor`,
+              [dataIsoHoje],
+            );
+            const links = await cs2PanelService.listarVinculos();
+            if (links.length > 0) {
+              const rel =
+                await externalRankService.sincronizarTodasPatentesVinculadas(
+                  links,
+                );
+              const textoSync =
+                externalRankService.formatarMensagemSyncPatentes(rel);
+              await client.sendMessage(aliadosGroupId, textoSync);
+              console.log(
+                `🔄 [${dataIsoHoje}] Sync semanal de patentes enviado no grupo do Aliados!`,
+              );
+            }
+          }
+        } catch (e) {
+          console.error("⚠️ Erro no sync semanal de patentes:", e.message);
+        }
+      }
+
+      if (agora.getDay() === 0 && horaAtual === "20:00") {
+        try {
+          const db = getDb();
+          const aliadosGroupId = await cs2PanelService.getGrupoAliadosId();
+          const jaRodou = await db.get(
+            "SELECT valor FROM config WHERE chave = 'ultimo_boletim_semanal'",
+          );
+          if (
+            aliadosGroupId &&
+            jaRodou?.valor !== dataIsoHoje &&
+            (await cs2PanelService.isBoletimSemanalAtivo())
+          ) {
+            await db.run(
+              `INSERT INTO config (chave, valor) VALUES ('ultimo_boletim_semanal', ?)
+               ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor`,
+              [dataIsoHoje],
+            );
+            const boletim = await cs2PanelService.gerarBoletimSemanal(7);
+            if (boletim.ok && boletim.texto) {
+              await client.sendMessage(aliadosGroupId, boletim.texto);
+              console.log(
+                `📰 [${dataIsoHoje}] Boletim semanal enviado no grupo do Aliados!`,
+              );
+            }
+          }
+        } catch (e) {
+          console.error("⚠️ Erro no boletim semanal:", e.message);
+        }
       }
 
       // ---------------------------------------------------------

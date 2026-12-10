@@ -5,6 +5,7 @@ const miscCmd = require("./misc");
 const hltvCmd = require("./hltvCmd");
 const proCmd = require("./proCmd");
 const ownerCmd = require("./ownerCommands");
+const aliadosCmd = require("./aliadosCmd");
 const grupoService = require("../services/grupoService");
 const { responderComandoAliados } = require("../services/aliadosUpdates");
 
@@ -37,10 +38,39 @@ const COMMAND_MAP = {
   "!config": proCmd.config,
   "!settings": proCmd.config,
   "!cfg": proCmd.config,
+  // Exclusivos do grupo Aliados (os handlers filtram por isGrupoAliados)
+  "!perfil": aliadosCmd.perfil,
+  "!x1": aliadosCmd.x1,
+  "!ranking": aliadosCmd.ranking,
+  "!zoeira": aliadosCmd.zoeira,
+  "!server": aliadosCmd.server,
+  "!ultimojogo": aliadosCmd.ultimoJogo,
+  "!partida": aliadosCmd.partida,
+  "!mapas": aliadosCmd.mapas,
+  "!carrasco": aliadosCmd.carrasco,
+  "!parceiro": aliadosCmd.parceiro,
+  "!times": aliadosCmd.times,
+  "!presencial": aliadosCmd.presencial,
+  "!gc": aliadosCmd.gcCmd,
+  "!faceit": aliadosCmd.faceitCmd,
+  "!mm": aliadosCmd.mmCmd,
+  "!patentes": aliadosCmd.patentesCmd,
+  "!setpatente": aliadosCmd.setPatenteCmd,
+  "!setaliados": aliadosCmd.setAliadosGrupo,
+};
+
+// Comandos permitidos na DM para superadmins (gestão de vínculos do Aliados)
+const SUPERADMIN_DM_COMMAND_MAP = {
+  "!vinculos": aliadosCmd.listarVinculosCmd,
+  "!autovincular": aliadosCmd.autoVincularCmd,
+  "!vincular": aliadosCmd.vincularCmd,
+  "!desvincular": aliadosCmd.desvincularCmd,
+  "!ajuda": aliadosCmd.superAdminHelp,
 };
 
 // Comandos exclusivos do owner no privado
 const OWNER_COMMAND_MAP = {
+  ...SUPERADMIN_DM_COMMAND_MAP,
   "!status": ownerCmd.statusGlobal,
   "!grupos": ownerCmd.listarGrupos,
   "!revogar": ownerCmd.revogarGrupo,
@@ -51,6 +81,11 @@ const OWNER_COMMAND_MAP = {
   "!logs": ownerCmd.logs,
   "!ajuda": ownerCmd.ownerHelp,
   "!aprovar": aprovarGrupo, // mantido aqui para centralizar tudo no router
+  "!setaliados": aliadosCmd.setAliadosGrupo,
+  "!posjogo": aliadosCmd.posJogoCmd,
+  "!comunicado": aliadosCmd.comunicadoCmd,
+  "!boletim": aliadosCmd.boletimCmd,
+  "!syncpatentes": aliadosCmd.syncPatentesCmd,
 };
 
 // Função de aprovação inline — evita duplicar no bot.js
@@ -77,9 +112,13 @@ async function router(context) {
       `[${new Date().toLocaleTimeString()}] 🤖 Comando: ${comando} | De: ${context.nome} | Grupo: ${nomeGrupo}`,
     );
 
-    // ─── Fluxo de DM (owner) ────────────────────────────────────────────────
+    // ─── Fluxo de DM (owner e superadmins) ──────────────────────────────────
     if (!context.isGroup) {
-      const handler = OWNER_COMMAND_MAP[comando];
+      const dmMap =
+        context.isOwner === false
+          ? SUPERADMIN_DM_COMMAND_MAP
+          : OWNER_COMMAND_MAP;
+      const handler = dmMap[comando];
       if (handler) {
         await handler(context);
       } else {

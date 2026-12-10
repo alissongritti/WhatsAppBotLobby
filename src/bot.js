@@ -9,6 +9,7 @@ const {
 } = require("./services/grupoService");
 const { ehSuperAdmin } = require("./services/adminService");
 const { iniciarMonitoramentoAliados } = require("./services/aliadosUpdates");
+const { iniciarMonitoramentoPosJogo } = require("./services/cs2PanelService");
 
 const ADMIN_WA_ID = process.env.ADMIN_WA_ID;
 
@@ -19,6 +20,48 @@ let client;
 function getClient() {
   if (!client) throw new Error("Client WhatsApp não inicializado.");
   return client;
+}
+
+/**
+ * Workaround para bug do whatsapp-web.js com versões recentes do WhatsApp Web:
+ * processMediaData() retorna um model cujo __x_id/id undefined sobrescreve
+ * message.id (newMsgKey) ao fazer spread em WWebJS.sendMessage.
+ */
+async function aplicarPatchMidiaWWeb(waClient) {
+  try {
+    if (!waClient?.pupPage) return;
+    const aplicado = await waClient.pupPage.evaluate(() => {
+      if (
+        !window.WWebJS ||
+        typeof window.WWebJS.processMediaData !== "function"
+      ) {
+        return false;
+      }
+      if (window.WWebJS._mediaIdPatched) return true;
+
+      const originalProcessMediaData = window.WWebJS.processMediaData;
+      window.WWebJS.processMediaData = async (...args) => {
+        const mediaData = await originalProcessMediaData(...args);
+        if (!mediaData || typeof mediaData !== "object") return mediaData;
+
+        const plain = {
+          ...mediaData,
+          ...(typeof mediaData.toJSON === "function" ? mediaData.toJSON() : {}),
+        };
+        delete plain.id;
+        delete plain.__x_id;
+        if (mediaData.preview !== undefined) plain.preview = mediaData.preview;
+        return plain;
+      };
+      window.WWebJS._mediaIdPatched = true;
+      return true;
+    });
+    if (aplicado) {
+      console.log("🩹 Patch de envio de mídia do WhatsApp Web aplicado.");
+    }
+  } catch (err) {
+    console.warn("⚠️ Não foi possível aplicar patch de mídia:", err.message);
+  }
 }
 
 function initBot() {
@@ -66,11 +109,13 @@ function initBot() {
     console.warn("⚠️ Bot desconectado:", reason);
   });
 
-  client.on("ready", () => {
+  client.on("ready", async () => {
     console.log("✅ Bot tá ON e pronto pro jogo!");
+    await aplicarPatchMidiaWWeb(client);
     iniciarCronJobs(client);
     console.log("⏰ Alarme da Hora H ativado com sucesso!");
     iniciarMonitoramentoAliados(client);
+    iniciarMonitoramentoPosJogo(client);
   });
 
   client.on("message", async (msg) => {
@@ -108,9 +153,12 @@ function initBot() {
         };
       }
 
-      // ─── 1. DM — só o owner tem acesso ──────────────────────────────────────
+      // ─── 1. DM — owner e superadmins têm acesso ──────────────────────────────
       if (!isGroup) {
-        if (senderId !== ADMIN_WA_ID) {
+        const isOwner = senderId === ADMIN_WA_ID;
+        const isSuperAdmin = isOwner ? true : await ehSuperAdmin(senderId);
+
+        if (!isOwner && !isSuperAdmin) {
           return; // Ignora DM de estranhos sem logar nada
         }
 
@@ -122,6 +170,8 @@ function initBot() {
           ...context,
           nomeGrupo: "Privado",
           isGroup: false,
+          isOwner,
+          isSuperAdmin,
           client,
         });
         return;
@@ -164,8 +214,9 @@ function initBot() {
         return;
       }
 
-      // ─── 4. Verifica se é superadmin ─────────────────────────────────────────
-      const isSuperAdmin = await ehSuperAdmin(senderId);
+      // ─── 4. Verifica se é owner / superadmin ─────────────────────────────────
+      const isOwner = senderId === ADMIN_WA_ID;
+      const isSuperAdmin = isOwner ? true : await ehSuperAdmin(senderId);
 
       // ─── 5. Execução do Comando ──────────────────────────────────────────────
       console.log(
@@ -176,6 +227,7 @@ function initBot() {
         ...context,
         nomeGrupo: chat.name || groupId,
         isGroup: true,
+        isOwner,
         isSuperAdmin,
         client,
       });

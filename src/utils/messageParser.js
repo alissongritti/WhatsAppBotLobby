@@ -1,4 +1,5 @@
 const { getDb } = require("../database");
+const { limparNickWa } = require("./waFormat");
 
 // Mapa de aliases para comandos canônicos
 const COMMAND_ALIASES = {
@@ -43,7 +44,53 @@ const COMMAND_ALIASES = {
   "!config": "!config",
   "!settings": "!config",
   "!cfg": "!config",
-  // Comandos exclusivos do owner (DM) — precisam estar aqui para o parse funcionar
+  // Comandos exclusivos do grupo Aliados (integração com painel/server CS2)
+  "!perfil": "!perfil",
+  "!stats": "!perfil",
+  "!elo": "!perfil",
+  "!x1": "!x1",
+  "!comparar": "!x1",
+  "!vs": "!x1",
+  "!ranking": "!ranking",
+  "!top": "!ranking",
+  "!zoeira": "!zoeira",
+  "!premios": "!zoeira",
+  "!prêmios": "!zoeira",
+  "!server": "!server",
+  "!ip": "!server",
+  "!ultimojogo": "!ultimojogo",
+  "!últimojogo": "!ultimojogo",
+  "!ultimajogo": "!ultimojogo",
+  "!partida": "!partida",
+  "!partidas": "!partida",
+  "!mapas": "!mapas",
+  "!mapa": "!mapas",
+  "!carrasco": "!carrasco",
+  "!carrascos": "!carrasco",
+  "!fregues": "!carrasco",
+  "!freguês": "!carrasco",
+  "!parceiro": "!parceiro",
+  "!parceiros": "!parceiro",
+  "!duo": "!parceiro",
+  "!times": "!times",
+  "!balancear": "!times",
+  "!equipes": "!times",
+  "!presencial": "!presencial",
+  "!presenciais": "!presencial",
+  "!iem": "!presencial",
+  "!campeoes": "!presencial",
+  "!campeões": "!presencial",
+  "!trofeus": "!presencial",
+  "!troféus": "!presencial",
+  "!gc": "!gc",
+  "!faceit": "!faceit",
+  "!mm": "!mm",
+  "!premier": "!mm",
+  "!patentes": "!patentes",
+  "!ranks": "!patentes",
+  "!setpatente": "!setpatente",
+  "!setaliados": "!setaliados",
+  // Comandos exclusivos do owner / superadmins (DM) — precisam estar aqui para o parse funcionar
   "!grupos": "!grupos",
   "!revogar": "!revogar",
   "!addadmin": "!addadmin",
@@ -52,10 +99,24 @@ const COMMAND_ALIASES = {
   "!logs": "!logs",
   "!ajuda": "!ajuda", // NÃO mapeia para !comandos — owner usa !ajuda no privado
   "!aprovar": "!aprovar",
+  "!vinculos": "!vinculos",
+  "!vínculos": "!vinculos",
+  "!autovincular": "!autovincular",
+  "!vincular": "!vincular",
+  "!desvincular": "!desvincular",
+  "!posjogo": "!posjogo",
+  "!pósjogo": "!posjogo",
+  "!postgame": "!posjogo",
+  "!comunicado": "!comunicado",
+  "!aviso": "!comunicado",
+  "!boletim": "!boletim",
+  "!semanal": "!boletim",
+  "!syncpatentes": "!syncpatentes",
 };
 
 async function parseMessage(msg, chat) {
-  const textoLower = msg.body.toLowerCase().trim();
+  const textoTrim = msg.body.trim();
+  const textoLower = textoTrim.toLowerCase();
 
   const aliasEncontrado = Object.keys(COMMAND_ALIASES)
     .sort((a, b) => b.length - a.length) // mais longos primeiro
@@ -67,7 +128,7 @@ async function parseMessage(msg, chat) {
   if (!aliasEncontrado) return null;
 
   const comando = COMMAND_ALIASES[aliasEncontrado];
-  let parametro = msg.body.substring(aliasEncontrado.length).trim();
+  let parametro = textoTrim.substring(aliasEncontrado.length).trim();
 
   if (["!lobby", "!mix", "!titulo"].includes(comando) && parametro) {
     parametro = await resolverMencoes(parametro, msg);
@@ -80,7 +141,9 @@ async function parseMessage(msg, chat) {
   const nickRow = await db.get("SELECT nome FROM nicks WHERE id = ?", [
     senderId,
   ]);
-  const nome = nickRow ? nickRow.nome : contact.pushname || contact.number;
+  const nome =
+    limparNickWa(nickRow ? nickRow.nome : contact.pushname || contact.number) ||
+    contact.number;
 
   const mentionedIds = (await msg.getMentions()).map((m) => m.id._serialized);
 

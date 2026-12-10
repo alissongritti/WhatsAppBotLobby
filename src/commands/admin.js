@@ -6,6 +6,8 @@ const { mencionarJogadores } = require("../utils/mentions");
 const { parseHorario } = require("../utils/timeParser");
 const grupoService = require("../services/grupoService");
 const { ehSuperAdmin } = require("../services/adminService");
+const cs2PanelService = require("../services/cs2PanelService");
+const { limparNickWa } = require("../utils/waFormat");
 
 // Helper para formatar linha de lobby nas listagens
 function formatarLinhaLobby(p) {
@@ -43,11 +45,20 @@ async function start({ msg, chat, senderId, groupId, isSuperAdmin }) {
   await partidaService.concluirPartida(partida.id);
   await statsService.registrarPartidaJogada(ids);
 
-  const texto =
+  let texto =
     `🚀 *PARTIDA INICIADA! GG!* 🚀\n\n` +
     `A Lobby #${partida.numero_lobby} (*${partida.titulo}*) foi fechada e o jogo começou!\n` +
     `O número #${partida.numero_lobby} está livre novamente.\n\n` +
     `📈 *+1 Partida contabilizada nas estatísticas dos titulares!* Boa sorte!`;
+
+  if (await cs2PanelService.isGrupoAliados(groupId)) {
+    const preview = await cs2PanelService.gerarPreviewLobbyFechada(titulares, {
+      mostrarDicaTimes: false,
+    });
+    if (preview) {
+      texto += `\n\n${preview}`;
+    }
+  }
 
   await chat.sendMessage(texto);
 }
@@ -153,7 +164,7 @@ async function horario({
     );
     if (conflito) {
       const nick = await jogadorService.getNick(titular.jogador_id);
-      const nomeExibido = nick ? nick.nome : "Jogador";
+      const nomeExibido = nick ? limparNickWa(nick.nome) : "Jogador";
       conflitantes.push(
         `• *${nomeExibido}* já tem a *Lobby #${conflito.numero_lobby}* às *${conflito.horario}*`,
       );

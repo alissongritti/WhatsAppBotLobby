@@ -2,6 +2,8 @@ const partidaService = require("../services/partidaService");
 const jogadorService = require("../services/jogadorService");
 const { gerarListaTexto } = require("../utils/listFormatter");
 const { dataDeHoje } = require("../utils/timeParser");
+const { limparNickWa, sanitizarNickCadastro } = require("../utils/waFormat");
+const cs2PanelService = require("../services/cs2PanelService");
 
 const HORAS_AVISO_LOBBY_ANTIGA = 3;
 
@@ -10,7 +12,7 @@ async function meunick({ msg, parametro, senderId }) {
     const nickRow = await jogadorService.getNick(senderId);
     if (nickRow) {
       await msg.reply(
-        `Seu nick atual é: *${nickRow.nome}*\n\nPara mudar, mande: *!nick NovoNome*`,
+        `Seu nick atual é: *${limparNickWa(nickRow.nome)}*\n\nPara mudar, mande: *!nick NovoNome*`,
       );
     } else {
       await msg.reply(
@@ -20,13 +22,21 @@ async function meunick({ msg, parametro, senderId }) {
     return;
   }
 
-  if (parametro.length > 15) {
+  const nickLimpo = sanitizarNickCadastro(parametro);
+  if (!nickLimpo) {
+    await msg.reply(
+      "⚠️ Nick inválido! Evite usar apenas asteriscos/símbolos de formatação.",
+    );
+    return;
+  }
+
+  if (nickLimpo.length > 15) {
     await msg.reply("Nick muito longo! Escolha um com até 15 caracteres.");
     return;
   }
 
-  await jogadorService.setNick(senderId, parametro);
-  await msg.reply(`✅ Feito! A partir de agora você é *${parametro}*.`);
+  await jogadorService.setNick(senderId, nickLimpo);
+  await msg.reply(`✅ Feito! A partir de agora você é *${limparNickWa(nickLimpo)}*.`);
 }
 
 async function status({ msg, chat, groupId }) {
@@ -74,8 +84,8 @@ async function status({ msg, chat, groupId }) {
   }
 }
 
-async function comandos({ chat }) {
-  const texto = [
+async function comandos({ chat, groupId }) {
+  const linhas = [
     "🤖 *COMANDOS DO BOT* 🤖",
     "",
     "🎮 *Criação de Partidas:*",
@@ -100,6 +110,32 @@ async function comandos({ chat }) {
     "*!novidades* - Mostra a última atualização oficial do CS2 (Patch Notes).",
     "*!aliados* - Mostra a última atualização do Aliados Gaming.",
     "*!config <jogador>* - Configurações de periféricos/crosshair de um pro (ex: !config fallen).",
+  ];
+
+  if (await cs2PanelService.isGrupoAliados(groupId)) {
+    linhas.push(
+      "",
+      "🏆 *Aliados Gaming (Server & Stats):*",
+      "*!perfil [nick ou @jogador]* - Estatísticas, ELO, Level e forma.",
+      "*!x1 <nick1> <nick2>* - Duelo comparativo + histórico direto.",
+      "*!ranking [elo|rating|kd|adr|hs|mvp|winrate]* - Top 10 da temporada.",
+      "*!zoeira* - Ranking da Zoeira (5 melhores e 5 piores).",
+      "*!ultimojogo* - Placar, scoreboard, MVP e demo da última partida.",
+      "*!partida [ID]* - Lista IDs recentes ou abre o scoreboard de uma partida.",
+      "*!mapas [nick|server]* - Melhores/piores mapas do jogador ou do servidor.",
+      "*!carrasco [nick ou @jogador]* - Maiores carrascos e fregueses.",
+      "*!parceiro [nick ou @jogador]* - Melhores parceiros e maiores zicas.",
+      "*!times [lobby]* - Sugestão de times balanceados (ELO + FACEIT/GC/MM).",
+      "*!faceit [1-10]* - Puxa seu Level FACEIT automático pela Steam ou registra manual.",
+      "*!gc <1-21>* / *!mm <pontos>* - Cadastra sua patente GC ou Premier p/ calibrar o !times.",
+      "*!patentes* - Lista as patentes da galera usadas na calibração.",
+      "*!setpatente @jogador <gc|faceit|mm|destravar> [valor]* - (Admin) corrige/trava patente.",
+      "*!presencial [ano|nick]* - Lista de campeões e edições da IEM Saint White.",
+      "*!server* - Status ao vivo do servidor CS2 e comando connect.",
+    );
+  }
+
+  linhas.push(
     "",
     "⚙️ *Gerenciamento:*",
     "*!horario [hora]* - Atualiza o horário.",
@@ -109,9 +145,9 @@ async function comandos({ chat }) {
     "*!complete <nick>* - Adiciona um complete na lista.",
     "*!kick [posição/nick]* - Remove jogador ou complete.",
     "*!setdiscord [link]* - Adiciona o link do Discord.",
-  ].join("\n");
+  );
 
-  await chat.sendMessage(texto);
+  await chat.sendMessage(linhas.join("\n"));
 }
 
 async function silenciar({ msg, senderId }) {

@@ -95,6 +95,29 @@ async function iniciarBanco() {
       dados_json    TEXT NOT NULL,
       atualizado_em INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS player_links (
+      wa_id         TEXT PRIMARY KEY,
+      steamid64     TEXT NOT NULL,
+      steam_name    TEXT,
+      origem        TEXT DEFAULT 'manual',
+      atualizado_em DATETIME DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS player_ranks (
+      wa_id          TEXT PRIMARY KEY,
+      steamid64      TEXT,
+      gc_level       INTEGER,
+      faceit_level   INTEGER,
+      faceit_elo     INTEGER,
+      faceit_nick    TEXT,
+      faceit_auto    INTEGER DEFAULT 0,
+      mm_rating      INTEGER,
+      mm_auto        INTEGER DEFAULT 0,
+      travado        INTEGER DEFAULT 0,
+      faceit_sync_em INTEGER,
+      atualizado_em  DATETIME DEFAULT (datetime('now', 'localtime'))
+    );
   `);
 
   await db.exec("PRAGMA foreign_keys = ON;");

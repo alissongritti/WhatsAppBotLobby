@@ -130,6 +130,48 @@ function diasAteData(ddmm) {
   return Math.round((alvo - hoje) / (1000 * 60 * 60 * 24));
 }
 
+const HORA_LIBERACAO_COMPLETE_ALIADOS = 15;
+
+/**
+ * Regra do grupo Aliados para completes:
+ * - Completes são liberados a partir das 15h00 do dia do jogo, independente do
+ *   horário em que a lista foi criada.
+ * - Antes das 15h00 (ou em lobbies agendadas para dias futuros), !complete fica
+ *   bloqueado para garantir prioridade exclusiva ao grupo.
+ * - Uma vez liberado (>= 15h), completes titulares ficam protegidos contra
+ *   substituição automática no !eu.
+ */
+function verificarRegraCompleteAliados(partida, agora = new Date()) {
+  const ddmmHoje = `${agora.getDate().toString().padStart(2, "0")}/${(agora.getMonth() + 1).toString().padStart(2, "0")}`;
+
+  if (partida?.data_partida && partida.data_partida !== ddmmHoje) {
+    const [dia, mes] = String(partida.data_partida).split("/").map(Number);
+    if (!isNaN(dia) && !isNaN(mes)) {
+      const hoje = new Date(
+        agora.getFullYear(),
+        agora.getMonth(),
+        agora.getDate(),
+      );
+      let alvo = new Date(agora.getFullYear(), mes - 1, dia);
+      if (alvo < hoje) alvo = new Date(agora.getFullYear() + 1, mes - 1, dia);
+      if (alvo > hoje) {
+        return {
+          liberado: false,
+          motivo: "dia_futuro",
+          horaLiberacao: HORA_LIBERACAO_COMPLETE_ALIADOS,
+        };
+      }
+    }
+  }
+
+  const liberado = agora.getHours() >= HORA_LIBERACAO_COMPLETE_ALIADOS;
+  return {
+    liberado,
+    motivo: liberado ? "liberado_15h" : "antes_15h",
+    horaLiberacao: HORA_LIBERACAO_COMPLETE_ALIADOS,
+  };
+}
+
 module.exports = {
   parseHorario,
   parseData,
@@ -137,4 +179,6 @@ module.exports = {
   dataEFutura,
   dataDeHoje,
   diasAteData,
+  HORA_LIBERACAO_COMPLETE_ALIADOS,
+  verificarRegraCompleteAliados,
 };

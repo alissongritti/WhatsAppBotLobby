@@ -3,6 +3,7 @@ node_modules/
 
 # Sessão e Cache do WhatsApp (Não subir!)
 .wwebjs_auth/
+.wwebjs_auth_*/
 .wwebjs_cache/
 wwebjs_cache/
 .wwebjs_auth_location/
@@ -12,15 +13,20 @@ nicks.json
 
 # Variáveis de ambiente
 .env
+.env.local
 
 # Logs e arquivos de sistema
 npm-debug.log*
 .DS_Store
 GEMINI.md
+core
+core.*
 
 # Banco de dados SQLite
 *.sqlite
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 
 # Processos e logs do PM2
 logs/

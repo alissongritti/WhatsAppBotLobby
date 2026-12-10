@@ -21,15 +21,65 @@ async function adicionarJogador(partidaId, jogadorId, papel = "TITULAR") {
   );
 }
 
-async function adicionarCompleteNaPartida(partidaId, nick) {
+async function adicionarCompleteNaPartida(
+  partidaId,
+  nick,
+  papel = "TITULAR",
+) {
   const db = getDb();
   const syntheticId = `complete_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   await db.run(
     `INSERT INTO jogadores_partida (partida_id, jogador_id, papel, is_complete, nick_complete)
-     VALUES (?, ?, 'TITULAR', 1, ?)`,
-    [partidaId, syntheticId, nick],
+     VALUES (?, ?, ?, 1, ?)`,
+    [partidaId, syntheticId, papel, nick],
   );
   return syntheticId;
+}
+
+async function temCompleteTitular(partidaId) {
+  const db = getDb();
+  const row = await db.get(
+    `SELECT id
+     FROM jogadores_partida
+     WHERE partida_id = ? AND papel = 'TITULAR'
+       AND (is_complete = 1 OR jogador_id LIKE 'complete_%')
+     LIMIT 1`,
+    [partidaId],
+  );
+  return !!row;
+}
+
+async function rebaixarCompleteMaisRecenteParaSuplente(
+  partidaId,
+  maxSuplentes = 5,
+) {
+  const db = getDb();
+  const complete = await db.get(
+    `SELECT id, jogador_id, nick_complete
+     FROM jogadores_partida
+     WHERE partida_id = ? AND papel = 'TITULAR' AND (is_complete = 1 OR jogador_id LIKE 'complete_%')
+     ORDER BY id DESC LIMIT 1`,
+    [partidaId],
+  );
+  if (!complete) return null;
+
+  const suplentesRow = await db.get(
+    `SELECT COUNT(id) as count
+     FROM jogadores_partida
+     WHERE partida_id = ? AND papel = 'SUPLENTE'`,
+    [partidaId],
+  );
+
+  if ((suplentesRow?.count || 0) < maxSuplentes) {
+    await db.run(
+      "UPDATE jogadores_partida SET papel = 'SUPLENTE' WHERE id = ?",
+      [complete.id],
+    );
+    return { ...complete, foiParaSuplente: true };
+  }
+
+  await db.run("DELETE FROM jogadores_partida WHERE id = ?", [complete.id]);
+  return { ...complete, foiParaSuplente: false };
 }
 
 async function contarCompletesNaPartida(partidaId) {
@@ -192,7 +242,9 @@ module.exports = {
   adicionarJogador,
   adicionarCompleteNaPartida,
   contarCompletesNaPartida,
+  temCompleteTitular,
   removerCompleteMaisRecente,
+  rebaixarCompleteMaisRecenteParaSuplente,
   removerJogador,
   removerJogadorPartida,
   substituirJogador,

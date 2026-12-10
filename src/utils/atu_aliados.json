@@ -1,24 +1,259 @@
 {
   "site_url": "https://aliadosgaming.duckdns.org:8888",
   "connect": "connect aliadosgaming.duckdns.org:27015; password presencial2026",
-  "updated_at": "2026-11-26T12:59:05-0300",
-  "total": 7,
+  "updated_at": "2026-12-09T17:11:58-0300",
+  "total": 18,
   "ultima_atualizacao": {
-    "id": 7,
-    "date": "2026-11-26",
-    "category": "Servidor",
-    "title": "Friendly Fire estilo FACEIT (Somente HE e Molotov/Incendiária)",
-    "summary": "Corrigido o fogo amigo no modo Competitivo (MatchZy) para funcionar igual à FACEIT: apenas explosão de HE e fogo de Molotov/Incendiária causam dano em colegas de time. Tiros, faca, Zeus e impacto direto de granada não tiram vida, não gastam colete e não causam lentidão (tagging).",
-    "format_info": "Competitivo / Mix (MatchZy): Tiros, Faca, Zeus e bonk de granada em amigos = 0 dano, 0 colete e 0 lentidão • HE em amigos = 85% do dano • Molotov/Incendiária em amigos = 40% do dano • Auto-dano (sua própria HE/Molotov) = 100% normal.",
-    "commands": [],
+    "id": 18,
+    "date": "2026-12-09",
+    "category": "Site",
+    "title": "Rankings Separados: Skills (HLTV 2.0 & TIER 1 a 5) vs Level (ELO 0–10)",
+    "summary": "A página de Rankings agora divide claramente a classificação técnica dos jogadores em TIER 1 a TIER 5 pelo padrão HLTV Rating 2.0 e a progressão clássica de Level (0 a 10) por ELO.",
+    "format_info": "Use o Ranking de Skills (HLTV & Tiers 1–5) para classificar os jogadores do TIER 1 (melhor) ao TIER 5 (pior) e equilibrar os times, e o Ranking de Level (ELO 0–10) para acompanhar a evolução clássica de Level/ELO por vitórias e derrotas.",
+    "commands": [
+      {
+        "cmd": "🎯 Ranking de Skills (HLTV & Tiers 1–5)",
+        "desc": "TIER 1 (≥1.25), TIER 2 (1.10–1.24), TIER 3 (0.95–1.09), TIER 4 (0.80–0.94) e TIER 5 (<0.80) com filtro rápido por Tier"
+      },
+      {
+        "cmd": "⏳ Em Qualificação",
+        "desc": "Jogadores com menos de 10 partidas e 150 rounds já exibem Tier provisório fora do Top 10 oficial"
+      },
+      {
+        "cmd": "⚡ Ranking de Level (ELO 0–10)",
+        "desc": "Pontuação clássica de ELO e Leveis (0 a 10), iniciando em Level 5 (1100 ELO)"
+      }
+    ],
     "highlights": [
-      "Plugin UtilityFriendlyFire atualizado para v2.0.0 usando hook pré-dano nativo (OnEntityTakeDamagePre), cancelando o golpe antes da engine descontar HP, colete/capacete ou aplicar lentidão (tagging).",
-      "Faca (botão esquerdo e direito) e Zeus em amigos não tiram mais colete nem dão slow.",
-      "HE (explosão) e Molotov/Incendiária mantêm o dano tático em amigos, igual ao padrão competitivo da FACEIT.",
-      "Regras garantidas em MatchZy/live.cfg, MatchZy/live_override.cfg e MatchZy/live_wingman.cfg."
+      "Filtro rápido por Tier (TIER 1 até TIER 5) para facilitar a montagem e equilíbrio dos times nos mixes.",
+      "Fórmula padrão HLTV Rating 2.0 exibindo Rating, Impact, KAST* %, ADR e K/D.",
+      "Perfil atualizado com os dois cards lado a lado: Skill Tier (HLTV 2.0) e Level/ELO (0–10) + gráfico de evolução de ELO.",
+      "Histórico completo de partidas preservado sem alterar o banco MatchZy."
     ]
   },
   "atualizacoes": [
+    {
+      "id": 18,
+      "date": "2026-12-09",
+      "category": "Site",
+      "title": "Rankings Separados: Skills (HLTV 2.0 & TIER 1 a 5) vs Level (ELO 0–10)",
+      "summary": "A página de Rankings agora divide claramente a classificação técnica dos jogadores em TIER 1 a TIER 5 pelo padrão HLTV Rating 2.0 e a progressão clássica de Level (0 a 10) por ELO.",
+      "format_info": "Use o Ranking de Skills (HLTV & Tiers 1–5) para classificar os jogadores do TIER 1 (melhor) ao TIER 5 (pior) e equilibrar os times, e o Ranking de Level (ELO 0–10) para acompanhar a evolução clássica de Level/ELO por vitórias e derrotas.",
+      "commands": [
+        {
+          "cmd": "🎯 Ranking de Skills (HLTV & Tiers 1–5)",
+          "desc": "TIER 1 (≥1.25), TIER 2 (1.10–1.24), TIER 3 (0.95–1.09), TIER 4 (0.80–0.94) e TIER 5 (<0.80) com filtro rápido por Tier"
+        },
+        {
+          "cmd": "⏳ Em Qualificação",
+          "desc": "Jogadores com menos de 10 partidas e 150 rounds já exibem Tier provisório fora do Top 10 oficial"
+        },
+        {
+          "cmd": "⚡ Ranking de Level (ELO 0–10)",
+          "desc": "Pontuação clássica de ELO e Leveis (0 a 10), iniciando em Level 5 (1100 ELO)"
+        }
+      ],
+      "highlights": [
+        "Filtro rápido por Tier (TIER 1 até TIER 5) para facilitar a montagem e equilíbrio dos times nos mixes.",
+        "Fórmula padrão HLTV Rating 2.0 exibindo Rating, Impact, KAST* %, ADR e K/D.",
+        "Perfil atualizado com os dois cards lado a lado: Skill Tier (HLTV 2.0) e Level/ELO (0–10) + gráfico de evolução de ELO.",
+        "Histórico completo de partidas preservado sem alterar o banco MatchZy."
+      ]
+    },
+    {
+      "id": 17,
+      "date": "2026-12-06",
+      "category": "Site",
+      "title": "CS2 Aliados Hub — Novo Visual, Fotos da Steam, Menu ☣, Pódio Top 3 & Radar",
+      "summary": "O site ganhou um visual totalmente modernizado de hub competitivo mantendo a identidade roxo + verde neon da ALIADOS GAMING, agora com fotos reais da Steam em todos os perfis, botão único tóxico (☣) para expandir/recolher o menu e responsividade completa para celular e computador.",
+      "format_info": "Todos os perfis, pódio Top 3, tabela do ranking, zoeira, comparação frente a frente, partidas, scoreboards e lista VIP do Admin agora exibem as fotos reais da Steam com cache local rápido.",
+      "commands": [
+        {
+          "cmd": "Botão ☣ (Menu)",
+          "desc": "Expande ou recolhe o menu lateral no PC (ícones compactos) e abre/fecha o menu no celular"
+        },
+        {
+          "cmd": "▶ JOGAR",
+          "desc": "Atalho fixo no topo que copia o comando connect e abre a aba Conectar"
+        },
+        {
+          "cmd": "🔗 Compartilhar",
+          "desc": "Gera e copia o link direto do perfil de qualquer jogador (?player=STEAMID)"
+        }
+      ],
+      "highlights": [
+        "Novo banner de perfil com foto da Steam em alta definição, indicador de jogador online no servidor e medidor circular de Skill Level (0 a 10).",
+        "Sub-abas internas no perfil (Overview, Estatísticas, Mapas com barra de Win Rate e Partidas) + gráfico Radar de Estilo de Jogo.",
+        "Pódio Top 3 no Ranking Geral com destaque para #1 Líder, #2 Vice e #3 Top 3.",
+        "Responsividade validada no computador (1440px) e em celulares (375px e 320px), sem quebra de layout nem rolagem lateral.",
+        "Backup completo da versão anterior mantido com segurança no servidor."
+      ]
+    },
+    {
+      "id": 16,
+      "date": "2026-12-06",
+      "category": "Site",
+      "title": "Sistema de Jogadores VIP no Painel ADM (Estatísticas Exclusivas para VIPs)",
+      "summary": "Adicionado gerenciador de jogadores VIP na aba 🔒 Admin com a lista completa de todos os players do servidor. O site agora exibe ranking, perfil, Zoeira e comparações apenas dos jogadores marcados como VIP, mantendo os dados de todos os jogadores salvos no banco para liberação instantânea caso virem VIP.",
+      "format_info": "Na aba 🔒 Admin → ⭐ Gerenciar Jogadores VIP: pesquise, marque ou desmarque qualquer jogador da lista completa e clique em Salvar VIPs • Todos os dados e partidas de jogadores não-VIP continuam sendo gravados normalmente em segundo plano e aparecem imediatamente assim que o jogador é marcado como VIP.",
+      "commands": [],
+      "highlights": [
+        "Lista completa de todos os jogadores cadastrados no MatchZy disponível na aba 🔒 Admin com busca, filtro (Todos / VIPs / Não VIPs) e marcação rápida.",
+        "Ranking, Meu Perfil, Comparar, Zoeira e Seleção de Jogador exibem estatísticas exclusivamente dos VIPs.",
+        "Histórico completo de todos os jogadores preservado no banco — promover um jogador aleatório para VIP libera todo o histórico dele na hora."
+      ]
+    },
+    {
+      "id": 15,
+      "date": "2026-12-02",
+      "category": "Servidor",
+      "title": "Voz Geral na Troca de Lado (Halftime Alltalk estilo FACEIT)",
+      "summary": "Agora, assim como na FACEIT, todos os jogadores podem falar e se ouvir independente do time durante a troca de lado (halftime) e no fim da partida, mantendo a comunicação 100% restrita ao próprio time durante os rounds.",
+      "format_info": "Durante os rounds (1º half, 2º half e OT): apenas colegas de time se ouvem (sv_talk_enemy_living 0 / sv_talk_enemy_dead 0) • Durante a troca de lado (15s de halftime) e fim da partida: microfone aberto para todos (sv_auto_full_alltalk_during_warmup_half_end 1) • No aquecimento (warmup): permanece restrito por time.",
+      "commands": [],
+      "highlights": [
+        "Ativado nativamente no CS2 via sv_auto_full_alltalk_during_warmup_half_end 1 sem adicionar peso de plugin na CPU.",
+        "Garantido em MatchZy/live.cfg, MatchZy/live_override.cfg e MatchZy/live_wingman.cfg (preservado mesmo após atualizações).",
+        "Volta automaticamente para comunicação apenas por time no instante em que o segundo half inicia."
+      ]
+    },
+    {
+      "id": 14,
+      "date": "2026-11-30",
+      "category": "Servidor",
+      "title": "Otimização de Desempenho do Servidor CS2, GOTV Otimizada & Limpeza Automática de Demos",
+      "summary": "Aplicadas otimizações de performance no servidor para eliminar travadas durante as partidas: slots otimizados (12 jogadores), GOTV mais leve (delay 90s e 4 vagas), hibernação quando vazio, taxas de rede calibradas, limpeza automática de demos antigas e botão de ligar/desligar GOTV no painel ADM.",
+      "format_info": "Slots ajustados para 12 (10 jogadores + 2 coachs/specs) • GOTV com delay de campeonato de 90s e limite de 4 espectadores • Hibernação automática quando vazio (sv_hibernate_when_empty 1) • Retenção automática das 15 demos (.dem) mais recentes • Prioridade de CPU/IO reduzida para processos secundários (bot e painel).",
+      "commands": [],
+      "highlights": [
+        "Redução de carga por tick com maxplayers 12, tv_maxclients 4 e tv_delay 90s.",
+        "Novo botão no Painel ADM para ligar ou desligar a GOTV rapidamente (modo economia de CPU/RAM vs modo campeonato/demos).",
+        "Limpeza automática diária mantendo as 15 demos mais recentes para evitar lotação do SSD.",
+        "Script de otimização do Linux criado (CPU performance, vm.swappiness=10, ZRAM 1.5 GB e prioridade alta -10 para o processo CS2)."
+      ]
+    },
+    {
+      "id": 13,
+      "date": "2026-11-30",
+      "category": "Site",
+      "title": "Nova Temporada: Ranking e Estatísticas Zerados — Todos Iniciam no Level 5 (1100 ELO)",
+      "summary": "O ranking, a pontuação (ELO) e todas as estatísticas individuais foram zerados para o início da nova temporada! Agora todos os jogadores começam empatados no Level 5 (1100 ELO), mantendo intacto todo o histórico de partidas anteriores e os troféus presenciais.",
+      "format_info": "Level inicial atualizado: Level 5 (1100 ELO) para todos os jogadores • Estatísticas zeradas (kills, mortes, K/D, ADR, HS%, Rating, Winrate, Zoeira) • Todas as 36 partidas anteriores continuam salvas e acessíveis na aba Partidas com scoreboard completo • A partir da próxima partida (#49 em diante), o novo ranking começa a pontuar automaticamente.",
+      "commands": [],
+      "highlights": [
+        "Todos os 43 jogadores registrados reiniciam juntos no Level 5 (1100 ELO) com estatísticas zeradas.",
+        "Histórico completo das partidas anteriores preservado na aba Partidas (scoreboards, MVPs e demos).",
+        "Troféus presenciais (🏆 IEM SAINT WHITE) e Hall da Fama preservados normalmente.",
+        "Ranking da Zoeira zerado e pronto para coroar os novos destaques conforme os jogos da nova temporada forem concluídos."
+      ]
+    },
+    {
+      "id": 12,
+      "date": "2026-11-30",
+      "category": "Servidor",
+      "title": "Liberação de Jogadores com Cooldown/Ban Temporário (sv_kick_players_with_cooldown 0)",
+      "summary": "Configurado sv_kick_players_with_cooldown 0 no servidor (em conjunto com o modo sem VAC) para permitir que jogadores com cooldown ou ban temporário no competitivo oficial entrem e joguem normalmente no servidor dos Aliados.",
+      "format_info": "Aplicado ao vivo no servidor e persistido nas configs de inicialização (cs2server.cfg), Mix/MatchZy (live_override.cfg) e Retake (retakes.cfg).",
+      "commands": [],
+      "highlights": [
+        "sv_kick_players_with_cooldown 0 ativo no servidor sem precisar reiniciar.",
+        "Garantido automaticamente em todos os modos (Mix/MatchZy e Retake) e após reinicializações."
+      ]
+    },
+    {
+      "id": 11,
+      "date": "2026-11-29",
+      "category": "Site",
+      "title": "Nova Aba Ajuda & Comandos (MatchZy, Retake, Prac, MVP, Skins & GOTV)",
+      "summary": "Criada a nova página ❓ Ajuda & Comandos no menu do site reunindo todos os comandos do servidor separados por modo, com guia passo a passo de como trocar de um modo para o outro, busca instantânea e cópia em 1 clique.",
+      "format_info": "Categorias disponíveis: 🔄 Trocar Modo • ⚔️ MatchZy (Mix/Competitivo) • 🔫 Retake (Compra Livre) • 🎯 Treino / Prac (Granadas, Spawns & Bots) • 🎵 MVP & Skins • 📺 GOTV & Demos. Basta clicar em qualquer comando em destaque verde para copiar direto para a área de transferência.",
+      "commands": [
+        {
+          "cmd": "!retake [mapa] ↔ !mix [mapa]",
+          "desc": "Alterna rapidamente entre o modo Retake e o modo Mix Competitivo (MatchZy)."
+        },
+        {
+          "cmd": ".prac ↔ .exitprac",
+          "desc": "Entra e sai do modo Treino (granadas infinitas, trajetória, spawns e bots) estando no MatchZy."
+        },
+        {
+          "cmd": "!modo",
+          "desc": "Mostra no chat qual modo está ativo no momento no servidor."
+        }
+      ],
+      "highlights": [
+        "Guia visual rápido de transição entre modos (Mix → Retake, Retake → Mix, Mix ↔ Prac e atalhos de mapas).",
+        "Todos os comandos reais do servidor organizados por categoria com tags (Todos / Admin / Console).",
+        "Filtro por categoria e barra de busca instantânea por comando ou função, 100% responsivo no celular e computador."
+      ]
+    },
+    {
+      "id": 10,
+      "date": "2026-11-29",
+      "category": "Servidor",
+      "title": "Músicas de MVP Personalizadas ATIVAS! (!mvp / !music) — Pacote Aliados MVP",
+      "summary": "O mod de músicas personalizadas de MVP agora está 100% ATIVO no servidor! O pacote oficial Aliados MVP (Steam Workshop ID 3848221006) já está integrado com download automático ao entrar no servidor e conta com as 3 primeiras faixas liberadas para todos os jogadores.",
+      "format_info": "Faixas disponíveis agora na categoria Aliados MVP: Hideki, Pedrin e SPN • Prévia ouvida só por você antes de escolher • Modo aleatório (shuffle) • Controle de volume individual (25% a 100%) e opção de mutar o MVP dos outros jogadores • Download automático do pacote na entrada (pode haver 1 reconexão rápida na primeira vez).",
+      "commands": [
+        {
+          "cmd": "!mvp",
+          "desc": "Abre o menu de músicas de MVP para escolher sua faixa (Hideki, Pedrin ou SPN), ouvir prévia, ativar modo aleatório e ajustar volume."
+        },
+        {
+          "cmd": "!music",
+          "desc": "Atalho alternativo para abrir o mesmo menu de músicas de MVP personalizadas."
+        }
+      ],
+      "highlights": [
+        "Addon oficial Aliados MVP (Workshop ID 3848221006) baixado e montado automaticamente via MultiAddonManager v1.7.5.",
+        "Primeiras 3 músicas cadastradas e ativas no CS2MvpAnthems: Hideki (mvp.hideki), Pedrin (mvp.pedrin) e SPN (mvp.spn).",
+        "Funciona tanto no modo Mix/MatchZy quanto no modo Retake, preservando o Music Kit normal para quem não escolher nenhuma faixa.",
+        "Suas preferências (música escolhida, volume e mute) ficam salvas automaticamente no servidor."
+      ]
+    },
+    {
+      "id": 9,
+      "date": "2026-11-27",
+      "category": "Servidor",
+      "title": "GOTV com Delay de Campeonato (105s), Download de DEMOs no Site & Site 100% Responsivo no Celular",
+      "summary": "A GOTV agora está ativa no servidor com atraso padrão de campeonato (105s) e gravação automática de demos (.dem) pelo MatchZy, com botão 🎬 DEMO direto na aba Partidas para baixar em 1 clique. O site também foi totalmente otimizado para celular e computador, sem linhas ou colunas quebrando.",
+      "format_info": "GOTV na porta 27020 com 105 segundos de delay (evita ghosting em mix e campeonatos) • Gravação automática de .dem em toda partida oficial do MatchZy • Botão 🎬 DEMO disponível nos cards de Partidas, no modal de Scoreboard e no Histórico do Perfil • Layout responsivo testado no celular e no PC.",
+      "commands": [
+        {
+          "cmd": "connect aliadosgaming.duckdns.org:27020",
+          "desc": "Assiste às partidas ao vivo pela GOTV como espectador com delay de campeonato (105s)."
+        },
+        {
+          "cmd": "playdemo <arquivo.dem>",
+          "desc": "Após baixar a demo clicando em 🎬 DEMO na aba Partidas, salve na pasta game/csgo do CS2 e use playdemo no console (Shift+F2 abre o player)."
+        }
+      ],
+      "highlights": [
+        "GOTV ativa (tv_enable 1, tv_delay 105, tv_port 27020) com card dedicado de conexão rápida na aba Conectar.",
+        "Botão 🎬 DEMO nas Partidas, no Scoreboard detalhado e no Histórico do Perfil para baixar o arquivo .dem com 1 clique.",
+        "Site 100% responsivo no celular e desktop: menu lateral drawer com botão Fechar, tabelas com rolagem horizontal suave sem quebrar colunas, cards de Perfil, Ranking, Zoeira, Comparar, Partidas, Campeonatos e Novidades perfeitamente ajustados à tela."
+      ]
+    },
+    {
+      "id": 8,
+      "date": "2026-11-26",
+      "category": "Servidor",
+      "title": "EM BREVE: Músicas de MVP Personalizadas (!mvp / !music)",
+      "summary": "A estrutura de músicas personalizadas de MVP já está instalada no servidor (CS2MvpAnthems v1.0.1 + MultiAddonManager v1.7.5, traduzido para PT-BR). Em breve, assim que o pacote de músicas da galera for publicado no Steam Workshop, cada jogador poderá escolher sua própria música para tocar quando fizer o MVP do round!",
+      "format_info": "EM BREVE: menu por categorias no chat (!mvp / !music) com prévia ouvida só por você, modo aleatório (shuffle), controle de volume individual (25% a 100%) e opção de mutar o MVP dos outros. Quem não escolher nenhuma faixa continua usando o Music Kit normal do InventorySimulator.",
+      "commands": [
+        {
+          "cmd": "!mvp / !music (EM BREVE)",
+          "desc": "Abre o menu de músicas de MVP personalizadas para escolher sua música, ouvir prévia, ativar aleatório e ajustar o volume."
+        }
+      ],
+      "highlights": [
+        "Plugin CS2MvpAnthems v1.0.1 + MultiAddonManager v1.7.5 + MenuManager + PlayerSettings (SQLite) já instalados e configurados em PT-BR.",
+        "Download automático das músicas pelo Steam Workshop ao conectar no servidor (com cache para evitar reconexões repetidas).",
+        "Totalmente compatível com MatchZy, Retake e InventorySimulator.",
+        "EM BREVE: estamos montando o pacote oficial de músicas da galera no Workshop — já pode ir mandando suas sugestões!"
+      ]
+    },
     {
       "id": 7,
       "date": "2026-11-26",

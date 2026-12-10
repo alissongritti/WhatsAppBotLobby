@@ -57,6 +57,13 @@ function lerJsonAliados() {
 let monitoramentoIntervalId = null;
 
 async function iniciarMonitoramentoAliados(client) {
+  if (process.env.ALIADOS_AUTO_POST !== "true") {
+    console.log(
+      "ℹ️ Envio automático do !aliados desativado (uso manual apenas).",
+    );
+    return;
+  }
+
   const db = getDb();
 
   // Migra valor legado de bot_config (se existir) para a tabela central config

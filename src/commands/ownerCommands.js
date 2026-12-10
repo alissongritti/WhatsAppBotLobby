@@ -255,6 +255,17 @@ async function ownerHelp({ msg }) {
     "👑 *Gestão de superadmins:*",
     "*!addadmin [numero]* — adiciona superadmin",
     "*!removeadmin [numero]* — remove superadmin",
+    "",
+    "🔗 *Integração Aliados (Painel CS2):*",
+    "*!setaliados [#grupo ou id]* — define o grupo oficial do Aliados",
+    "*!posjogo [on|off]* — liga/desliga resumo automático pós-jogo",
+    "*!boletim [testar|enviar|on|off]* — boletim semanal de domingo (20h)",
+    "*!syncpatentes [testar|status|on|off]* — sync semanal FACEIT/Premier (dom 19h50)",
+    "*!comunicado [todos] <texto>* — envia aviso oficial no grupo do Aliados",
+    "*!vinculos [pendentes|site]* — lista vínculos Bot ↔ Site",
+    "*!autovincular* — vincula automaticamente nicks parecidos",
+    "*!vincular nick_bot = nick_site* — vincula manualmente",
+    "*!desvincular nick_bot* — remove vínculo",
   ].join("\n");
 
   await msg.reply(texto);

@@ -1,4 +1,5 @@
 const { getDb } = require("../database");
+const { limparNickWa } = require("./waFormat");
 
 async function resolverNomeJogador(jogadorId) {
   if (!jogadorId) return "Jogador";
@@ -9,18 +10,21 @@ async function resolverNomeJogador(jogadorId) {
       "SELECT nick_complete FROM jogadores_partida WHERE jogador_id = ? LIMIT 1",
       [jogadorId],
     );
-    return completeRow?.nick_complete || "Complete";
+    return limparNickWa(completeRow?.nick_complete || "Complete") || "Complete";
   }
 
   const nickRow = await db.get("SELECT nome FROM nicks WHERE id = ?", [
     jogadorId,
   ]);
-  if (nickRow) return nickRow.nome;
+  if (nickRow) return limparNickWa(nickRow.nome) || "Jogador";
 
   try {
     const { getClient } = require("../bot");
     const contact = await getClient().getContactById(jogadorId);
-    return contact.pushname || contact.name || contact.number;
+    return (
+      limparNickWa(contact.pushname || contact.name || contact.number) ||
+      "Jogador"
+    );
   } catch (e) {
     console.error("⚠️ Erro ao buscar contato no WhatsApp:", e.message);
     return "Jogador";
@@ -67,10 +71,12 @@ async function gerarListaTexto(partidaId, maxPlayers, dataHoje = null) {
   const nicksMap = Object.fromEntries(nicksRows.map((r) => [r.id, r.nome]));
   const resolverNome = async (jogador) => {
     if (jogador.is_complete === 1 || jogador.jogador_id.startsWith("complete_")) {
-      const nick = jogador.nick_complete || "Complete";
+      const nick = limparNickWa(jogador.nick_complete || "Complete") || "Complete";
       return `${nick} [Complete]`;
     }
-    if (nicksMap[jogador.jogador_id]) return nicksMap[jogador.jogador_id];
+    if (nicksMap[jogador.jogador_id]) {
+      return limparNickWa(nicksMap[jogador.jogador_id]) || "Jogador";
+    }
     return resolverNomeJogador(jogador.jogador_id);
   };
 
