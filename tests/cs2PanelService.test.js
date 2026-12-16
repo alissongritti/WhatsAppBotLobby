@@ -814,6 +814,8 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
     assert.ok(x1Html.includes("data:image/jpeg;base64,AAA1"));
     assert.ok(x1Html.includes("data:image/jpeg;base64,AAA2"));
     assert.ok(x1Html.includes("ALIADOS X1"));
+    assert.ok(x1Html.includes("DANO UTIL / JOGO"));
+    assert.ok(x1Html.includes("CEGOS / JOGO"));
 
     // Balanceamento puro com 6 jogadores
     const bal = cs2PanelService.balancearTimes([

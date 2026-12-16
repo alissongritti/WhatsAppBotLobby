@@ -917,9 +917,15 @@ function buildX1CardHtml({
       fmt: (v) => String(Math.round(v)),
     },
     {
-      label: "UTIL / JOGO",
-      v1: Number(p1.utility_score_per_match || 0),
-      v2: Number(p2.utility_score_per_match || 0),
+      label: "DANO UTIL / JOGO",
+      v1: Number(p1.utility_damage_per_match || 0),
+      v2: Number(p2.utility_damage_per_match || 0),
+      fmt: (v) => v.toFixed(1),
+    },
+    {
+      label: "CEGOS / JOGO",
+      v1: Number(p1.enemies_flashed_per_match || 0),
+      v2: Number(p2.enemies_flashed_per_match || 0),
       fmt: (v) => v.toFixed(1),
     },
   ];
@@ -1004,7 +1010,7 @@ function buildX1CardHtml({
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     width: 1000px;
-    height: 620px;
+    height: 655px;
     overflow: hidden;
     font-family: 'Ubuntu', 'Liberation Sans', 'DejaVu Sans', sans-serif;
     background: #090d16;
@@ -1169,14 +1175,14 @@ function buildX1CardHtml({
     background: rgba(15,23,42,0.72);
     border: 1px solid rgba(255,255,255,0.09);
     border-radius: 16px;
-    padding: 14px 18px;
+    padding: 13px 18px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
   }
   .stat-row {
     display: grid;
-    grid-template-columns: 92px 1fr 118px 1fr 92px;
+    grid-template-columns: 88px 1fr 136px 1fr 88px;
     align-items: center;
     gap: 10px;
   }
@@ -1432,7 +1438,7 @@ async function renderX1CardPng({ p1, p2, h2h, siteUrl, browser = null }) {
   const res = await renderHtmlToPng({
     html,
     width: 1000,
-    height: 620,
+    height: 655,
     filename: `x1_${p1.steamid64 || "p1"}_vs_${p2.steamid64 || "p2"}.png`,
     browser,
   });

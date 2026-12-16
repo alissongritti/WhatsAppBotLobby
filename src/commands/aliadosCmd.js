@@ -553,10 +553,16 @@ async function x1({ msg, parametro, senderId, mentionedIds, groupId, client }) {
       linhaComp("Winrate", p1.winrate, p2.winrate, (v) => `${v}%`),
       linhaComp("MVPs", p1.mvp_count, p2.mvp_count),
       linhaComp(
-        "Util/jogo",
-        p1.utility_score_per_match,
-        p2.utility_score_per_match,
-        (v) => `${v}`,
+        "Dano util/jogo",
+        p1.utility_damage_per_match,
+        p2.utility_damage_per_match,
+        (v) => Number(v || 0).toFixed(1),
+      ),
+      linhaComp(
+        "Cegos/jogo",
+        p1.enemies_flashed_per_match,
+        p2.enemies_flashed_per_match,
+        (v) => Number(v || 0).toFixed(1),
       ),
       "",
     ];
