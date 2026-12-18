@@ -54,6 +54,7 @@ async function start({ msg, chat, senderId, groupId, isSuperAdmin }) {
   if (await cs2PanelService.isGrupoAliados(groupId)) {
     const preview = await cs2PanelService.gerarPreviewLobbyFechada(titulares, {
       mostrarDicaTimes: false,
+      tipo: partida.tipo,
     });
     if (preview) {
       texto += `\n\n${preview}`;

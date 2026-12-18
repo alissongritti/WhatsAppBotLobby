@@ -979,15 +979,22 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
     await aliadosCmd.posJogoCmd({ msg: dmMsg, parametro: "on", isOwner: true });
     assert.ok(dmReplies[1].includes("ATIVADO"));
 
-    // Preview de lobby fechada (ELO médio + connect)
+    // Preview de lobby fechada (ELO médio + connect) só aparece para MIX, nunca para LOBBY
     const preview = await cs2PanelService.gerarPreviewLobbyFechada([
       { jogador_id: "5512999990001@c.us", is_complete: 0 },
       { jogador_id: "5512999990002@c.us", is_complete: 0 },
       { jogador_id: "5512999990003@c.us", is_complete: 0 },
-    ]);
+    ], { tipo: "MIX" });
     assert.ok(preview && preview.includes("ELO médio do mix"));
     assert.ok(preview.includes("connect aliadosgaming.duckdns.org:27015"));
     assert.ok(preview.includes("!times"));
+
+    const previewLobby = await cs2PanelService.gerarPreviewLobbyFechada([
+      { jogador_id: "5512999990001@c.us", is_complete: 0 },
+      { jogador_id: "5512999990002@c.us", is_complete: 0 },
+      { jogador_id: "5512999990003@c.us", is_complete: 0 },
+    ], { tipo: "LOBBY" });
+    assert.equal(previewLobby, null);
   });
 
   it("aplica regra de completes a partir das 15h apenas no grupo Aliados", async () => {

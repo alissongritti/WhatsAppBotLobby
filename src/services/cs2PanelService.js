@@ -1512,13 +1512,18 @@ function detectarRivalidadesNaLobby(playersPresentes, allMatchDetails) {
 
 /**
  * Monta o bloco extra de preview (ELO médio, rivalidades e comando connect)
- * para ser anexado quando a lobby do Aliados fecha ou no !start.
+ * para ser anexado quando um MIX (5x5) do Aliados fecha ou no !start.
+ * Para !lobby (1 time de 5 jogadores), retorna null.
  * Fail-safe: nunca lança erro.
  */
 async function gerarPreviewLobbyFechada(
   titulares = [],
-  { mostrarDicaTimes = true } = {},
+  { mostrarDicaTimes = true, tipo = "MIX" } = {},
 ) {
+  if (String(tipo || "MIX").toUpperCase() !== "MIX") {
+    return null;
+  }
+
   try {
     const [statsRes, statusRes] = await Promise.allSettled([
       fetchStats(),

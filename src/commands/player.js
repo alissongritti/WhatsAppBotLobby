@@ -152,7 +152,7 @@ async function executarEntrar({ msg, chat, parametro, senderId, nome, groupId })
         );
         const preview = await cs2PanelService.gerarPreviewLobbyFechada(
           titularesAtuais,
-          { mostrarDicaTimes: true },
+          { mostrarDicaTimes: true, tipo: partidaAlvo.tipo },
         );
         if (preview) {
           textoFinal += `\n\n${preview}`;
@@ -213,7 +213,7 @@ async function executarEntrar({ msg, chat, parametro, senderId, nome, groupId })
           );
           const preview = await cs2PanelService.gerarPreviewLobbyFechada(
             titularesAtuais,
-            { mostrarDicaTimes: true },
+            { mostrarDicaTimes: true, tipo: partidaAlvo.tipo },
           );
           if (preview) {
             textoFinal += `\n\n${preview}`;
@@ -879,7 +879,7 @@ async function executarAdicionarComplete({
       const titularesAtuais = await jogadorService.getTitulares(partidaAlvo.id);
       const preview = await cs2PanelService.gerarPreviewLobbyFechada(
         titularesAtuais,
-        { mostrarDicaTimes: true },
+        { mostrarDicaTimes: true, tipo: partidaAlvo.tipo },
       );
       if (preview) {
         textoFinal += `\n\n${preview}`;
