@@ -975,12 +975,16 @@ function buildX1CardHtml({
     ? `<img class="avatar-img av-p2" src="${avatar2DataUri}" alt="p2"/>`
     : `<div class="avatar-fallback av-p2">${init2}</div>`;
 
-  const contraHtml =
-    h2h && h2h.contraTotal > 0
-      ? `<div class="h2h-big"><span style="color:${c1};">${h2h.p1WinsContra}</span> <span class="h2h-x">×</span> <span style="color:${c2};">${h2h.p2WinsContra}</span></div>
-         <div class="h2h-sub">${h2h.contraTotal} jogo(s) frente a frente</div>`
-      : `<div class="h2h-empty">Sem confrontos</div>
-         <div class="h2h-sub">Ainda não jogaram contra</div>`;
+  const hasDuels = h2h && Number(h2h.duelsTotal || 0) > 0;
+  const duelMapsTxt =
+    hasDuels && Number(h2h.demosWithDuels || 0) > 0
+      ? ` • ${h2h.demosWithDuels} ${h2h.demosWithDuels === 1 ? "mapa" : "mapas"}`
+      : "";
+  const contraHtml = hasDuels
+    ? `<div class="h2h-big"><span style="color:${c1};">${h2h.p1DuelKills}</span> <span class="h2h-x">×</span> <span style="color:${c2};">${h2h.p2DuelKills}</span></div>
+         <div class="h2h-sub">${h2h.duelsTotal} kills 1v1 • HS ${h2h.p1DuelHs || 0}×${h2h.p2DuelHs || 0}${duelMapsTxt}</div>`
+    : `<div class="h2h-empty">Sem trocações</div>
+         <div class="h2h-sub">Ainda sem kills 1v1 nas demos</div>`;
 
   const juntosHtml =
     h2h && h2h.juntosTotal > 0
@@ -1351,7 +1355,7 @@ function buildX1CardHtml({
 
     <div class="bottom-grid">
       <div class="bottom-card">
-        <div class="bottom-tag">Confronto Direto (Contra)</div>
+        <div class="bottom-tag">Trocação Direta (1v1)</div>
         ${contraHtml}
       </div>
       <div class="bottom-card">

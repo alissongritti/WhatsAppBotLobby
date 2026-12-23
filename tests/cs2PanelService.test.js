@@ -530,6 +530,28 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
         const [mid, mnum] = url.split("/api/match/")[1].split("/");
         return { data: { ok: true, match: MOCK_MATCH_DETAILS[`${mid}:${mnum}`] } };
       }
+      if (url.includes("/api/h2h?")) {
+        return {
+          data: {
+            ok: true,
+            matches_against: 1,
+            p1_wins_against: 1,
+            p2_wins_against: 0,
+            matches_together: 1,
+            wins_together: 1,
+            winrate_together: 100.0,
+            duels: {
+              p1_kills: 9,
+              p2_kills: 7,
+              p1_hs: 4,
+              p2_hs: 3,
+              total: 16,
+              demos_with_duels: 2,
+              total_demos_indexed: 10,
+            },
+          },
+        };
+      }
       if (url.includes("/api/player/")) {
         const sid = url.split("/api/player/")[1];
         return { data: { ok: true, player: MOCK_PLAYER_DETAILS[sid] } };
@@ -697,7 +719,11 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
       groupId: ALIADOS_GROUP_ID,
     });
     assert.ok(replies[1].includes("DUELO X1"));
-    assert.ok(replies[1].includes("Contra (1 jogos): *Comar - Re <3* 1 × 0 *Hideki*"));
+    assert.ok(
+      replies[1].includes(
+        "Trocação (1v1 • 16 kills): *Comar - Re <3* 9 × 7 *Hideki* _(HS: 4×3)_",
+      ),
+    );
     assert.ok(replies[1].includes("Juntos (1 jogos): 1V/0D (*100%* WR)"));
 
     await aliadosCmd.ranking({ msg, parametro: "hs", groupId: ALIADOS_GROUP_ID });
@@ -797,6 +823,12 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
       p1: MOCK_STATS.players[0],
       p2: MOCK_STATS.players[1],
       h2h: {
+        duelsTotal: 16,
+        p1DuelKills: 9,
+        p2DuelKills: 7,
+        p1DuelHs: 4,
+        p2DuelHs: 3,
+        demosWithDuels: 2,
         contraTotal: 3,
         p1WinsContra: 2,
         p2WinsContra: 1,
@@ -816,6 +848,8 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
     assert.ok(x1Html.includes("ALIADOS X1"));
     assert.ok(x1Html.includes("DANO UTIL / JOGO"));
     assert.ok(x1Html.includes("CEGOS / JOGO"));
+    assert.ok(x1Html.includes("Trocação Direta (1v1)"));
+    assert.ok(x1Html.includes("16 kills 1v1 • HS 4×3 • 2 mapas"));
 
     // Balanceamento puro com 6 jogadores
     const bal = cs2PanelService.balancearTimes([
@@ -1472,5 +1506,37 @@ describe("Integração Aliados CS2 Panel ↔ Bot WhatsApp", () => {
       "5512999990099@c.us",
     ]);
     assert.equal(row.nome, "TestUser");
+  });
+
+  it("extrai horário do !mix/!lobby preservando o título completo quando informado", () => {
+    const { parseDateHorario } = require(
+      path.join(workspaceRoot, "src/utils/timeParser.js"),
+    );
+
+    const r1 = parseDateHorario("Mix de Natal as 20 horas");
+    assert.equal(r1.horario, "20:00");
+    assert.equal(r1.data, null);
+    assert.equal(r1.tituloTokens.join(" "), "Mix de Natal as 20 horas");
+
+    const r2 = parseDateHorario("Mix de Natal 20h");
+    assert.equal(r2.horario, "20:00");
+    assert.equal(r2.tituloTokens.join(" "), "Mix de Natal 20h");
+
+    const r3 = parseDateHorario("Mix 2 de Natal as 20 horas");
+    assert.equal(r3.horario, "20:00");
+    assert.equal(r3.tituloTokens.join(" "), "Mix 2 de Natal as 20 horas");
+
+    const r4 = parseDateHorario("20h");
+    assert.equal(r4.horario, "20:00");
+    assert.deepEqual(r4.tituloTokens, []);
+
+    const r5 = parseDateHorario("25/12 20h");
+    assert.equal(r5.data, "25/12");
+    assert.equal(r5.horario, "20:00");
+    assert.deepEqual(r5.tituloTokens, []);
+
+    const r6 = parseDateHorario("as 20 horas");
+    assert.equal(r6.horario, "20:00");
+    assert.deepEqual(r6.tituloTokens, []);
   });
 });

@@ -502,6 +502,36 @@ async function fetchPlayer(steamid64, timeoutMs = API_TIMEOUT_MS) {
   return res.data.player;
 }
 
+async function fetchHeadToHead(p1SteamId, p2SteamId, timeoutMs = API_TIMEOUT_MS) {
+  const res = await axios.get(
+    `${getPanelBaseUrl()}/api/h2h?p1=${encodeURIComponent(p1SteamId)}&p2=${encodeURIComponent(p2SteamId)}`,
+    { timeout: timeoutMs },
+  );
+  if (!res.data || !res.data.ok) {
+    throw new Error(res.data?.error || "Falha ao consultar /api/h2h");
+  }
+  const d = res.data;
+  const duels = d.duels || {};
+  const juntosTotal = Number(d.matches_together || 0);
+  const juntosWins = Number(d.wins_together || 0);
+  return {
+    duelsTotal: Number(duels.total || 0),
+    p1DuelKills: Number(duels.p1_kills || 0),
+    p2DuelKills: Number(duels.p2_kills || 0),
+    p1DuelHs: Number(duels.p1_hs || 0),
+    p2DuelHs: Number(duels.p2_hs || 0),
+    demosWithDuels: Number(duels.demos_with_duels || 0),
+    totalDemosIndexed: Number(duels.total_demos_indexed || 0),
+    contraTotal: Number(d.matches_against || 0),
+    p1WinsContra: Number(d.p1_wins_against || 0),
+    p2WinsContra: Number(d.p2_wins_against || 0),
+    juntosTotal,
+    juntosWins,
+    juntosLosses: Math.max(0, juntosTotal - juntosWins),
+    juntosWinrate: Math.round(Number(d.winrate_together || 0)),
+  };
+}
+
 async function fetchStatus() {
   const res = await axios.get(`${getPanelBaseUrl()}/api/status`, {
     timeout: API_TIMEOUT_MS,
@@ -1618,6 +1648,7 @@ module.exports = {
   gerarBoletimSemanal,
   fetchStats,
   fetchPlayer,
+  fetchHeadToHead,
   fetchStatus,
   fetchMatches,
   fetchMatchDetail,

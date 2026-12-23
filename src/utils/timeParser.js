@@ -45,44 +45,94 @@ function parseData(texto) {
   return `${dia}/${mes}`;
 }
 
+function ehUnidadeHora(token) {
+  return /^(?:horas?|hrs?|hs|h)$/i.test(String(token || "").trim());
+}
+
+function ehPreposicaoHora(token) {
+  return /^(?:[àa]s?)$/i.test(String(token || "").trim());
+}
+
+function ehHorarioExplicito(token) {
+  const limpo = String(token || "").trim();
+  return /[:h]|hrs?|horas?/i.test(limpo) && Boolean(parseHorario(limpo));
+}
+
 /**
- * Varre TODOS os tokens do parâmetro procurando data e hora em qualquer posição.
+ * Varre TODOS os tokens do parâmetro procurando data e hora em qualquer posição,
+ * mantendo o texto completo no título quando o usuário informa um nome para a lobby/mix
+ * (ex.: "!mix Mix de Natal as 20 horas" extrai horario="20:00" e mantém "MIX DE NATAL AS 20 HORAS").
  *
- * Exemplos que agora funcionam:
- *   "all mossar 12:15 ANTI-DESUMILDE"  → { data: null, horario: "12:15", titulo: "ALL MOSSAR ANTI-DESUMILDE" }
- *   "14/05 20h Mix Semanal"            → { data: "14/05", horario: "20:00", titulo: "MIX SEMANAL" }
- *   "20h Ranqueada"                    → { data: null, horario: "20:00", titulo: "RANQUEADA" }
- *   "Ranqueada 20h"                    → { data: null, horario: "20:00", titulo: "RANQUEADA" }
- *   "14/05 Mix"                        → { data: "14/05", horario: null,  titulo: "MIX" }
- *   "Mix 14/05 20h"                    → { data: "14/05", horario: "20:00", titulo: "MIX" }
+ * Se o usuário informar apenas data/horário (ex.: "!mix 20h" ou "!mix 25/12 20h"),
+ * retorna tituloTokens=[] para usar o título padrão ("MIX 5X5" / "LOBBY").
  *
  * Retorna: { data, horario, tituloTokens }
- *   - data: "DD/MM" ou null
- *   - horario: "HH:mm" ou null
- *   - tituloTokens: array de tokens que não eram data nem hora (o título)
  */
 function parseDateHorario(parametro) {
   if (!parametro) return { data: null, horario: null, tituloTokens: [] };
 
-  const tokens = parametro.split(" ");
+  const tokens = String(parametro).trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { data: null, horario: null, tituloTokens: [] };
+
   let data = null;
+  let dataIdx = -1;
   let horario = null;
-  const tituloTokens = [];
+  let horaIdx = -1;
+  let horaUnitIdx = -1;
 
-  for (const token of tokens) {
-    if (!data) {
-      const d = parseData(token);
-      if (d) { data = d; continue; }
+  // 1. Procura data (DD/MM)
+  for (let i = 0; i < tokens.length; i++) {
+    const d = parseData(tokens[i]);
+    if (d) {
+      data = d;
+      dataIdx = i;
+      break;
     }
-
-    if (!horario) {
-      const h = parseHorario(token);
-      if (h) { horario = h; continue; }
-    }
-
-    // Token não é data nem hora — faz parte do título
-    tituloTokens.push(token);
   }
+
+  // 2. Procura horário explícito primeiro ("20h", "20:30", "20h30", "20 horas")
+  for (let i = 0; i < tokens.length; i++) {
+    if (i === dataIdx) continue;
+    if (ehHorarioExplicito(tokens[i])) {
+      horario = parseHorario(tokens[i]);
+      horaIdx = i;
+      break;
+    }
+    if (i + 1 < tokens.length && ehUnidadeHora(tokens[i + 1])) {
+      const h = parseHorario(tokens[i]);
+      if (h) {
+        horario = h;
+        horaIdx = i;
+        horaUnitIdx = i + 1;
+        break;
+      }
+    }
+  }
+
+  // 3. Fallback: número solto representando hora (ex.: "!mix 20" ou "!mix 25/12 21")
+  if (!horario) {
+    for (let i = 0; i < tokens.length; i++) {
+      if (i === dataIdx) continue;
+      const h = parseHorario(tokens[i]);
+      if (h) {
+        horario = h;
+        horaIdx = i;
+        break;
+      }
+    }
+  }
+
+  // Verifica se existe texto real de título além da data/horário (e conectores como "as"/"horas")
+  const tokensTextoReal = tokens.filter((tok, idx) => {
+    if (idx === dataIdx || idx === horaIdx || idx === horaUnitIdx) return false;
+    if (horaIdx !== -1 && idx === horaIdx - 1 && ehPreposicaoHora(tok)) {
+      return false;
+    }
+    return true;
+  });
+
+  // Se há texto de título, preserva todos os tokens originais (incluindo o horário no título)
+  const tituloTokens = tokensTextoReal.length > 0 ? [...tokens] : [];
 
   return { data, horario, tituloTokens };
 }

@@ -483,12 +483,16 @@ async function x1({ msg, parametro, senderId, mentionedIds, groupId, client }) {
 
     let h2h = null;
     try {
-      const [d1, d2] = await Promise.all([
-        panel.fetchPlayer(p1.steamid64),
-        panel.fetchPlayer(p2.steamid64),
-      ]);
-      h2h = panel.calcularConfrontoDireto(d1, d2);
-    } catch (e) {}
+      h2h = await panel.fetchHeadToHead(p1.steamid64, p2.steamid64);
+    } catch (e) {
+      try {
+        const [d1, d2] = await Promise.all([
+          panel.fetchPlayer(p1.steamid64),
+          panel.fetchPlayer(p2.steamid64),
+        ]);
+        h2h = panel.calcularConfrontoDireto(d1, d2);
+      } catch (e2) {}
+    }
 
     const p1Wa = limparNickWa(p1.name);
     const p2Wa = limparNickWa(p2.name);
@@ -510,9 +514,14 @@ async function x1({ msg, parametro, senderId, mentionedIds, groupId, client }) {
           card.base64,
           card.filename,
         );
+        const duelLine =
+          h2h && h2h.duelsTotal > 0
+            ? `\n🥊 *Trocação direta (1v1):* *${p1Wa}* ${h2h.p1DuelKills} × ${h2h.p2DuelKills} *${p2Wa}* _(HS: ${h2h.p1DuelHs}×${h2h.p2DuelHs})_`
+            : "";
         const caption =
-          `⚔️ *DUELO X1:* *${p1Wa}* × *${p2Wa}*\n` +
-          `🌐 ${siteUrl}`;
+          `⚔️ *DUELO X1:* *${p1Wa}* × *${p2Wa}*` +
+          duelLine +
+          `\n🌐 ${siteUrl}`;
 
         await client.sendMessage(groupId, media, { caption });
         return;
@@ -567,11 +576,18 @@ async function x1({ msg, parametro, senderId, mentionedIds, groupId, client }) {
       "",
     ];
 
-    if (h2h && (h2h.contraTotal > 0 || h2h.juntosTotal > 0)) {
-      linhas.push(`🤝 *Histórico direto:*`);
-      if (h2h.contraTotal > 0) {
+    if (
+      h2h &&
+      (h2h.duelsTotal > 0 || h2h.contraTotal > 0 || h2h.juntosTotal > 0)
+    ) {
+      linhas.push(`🥊 *Confronto direto:*`);
+      if (h2h.duelsTotal > 0) {
         linhas.push(
-          `  • Contra (${h2h.contraTotal} jogos): *${p1Wa}* ${h2h.p1WinsContra} × ${h2h.p2WinsContra} *${p2Wa}*`,
+          `  • Trocação (1v1 • ${h2h.duelsTotal} kills): *${p1Wa}* ${h2h.p1DuelKills} × ${h2h.p2DuelKills} *${p2Wa}* _(HS: ${h2h.p1DuelHs}×${h2h.p2DuelHs})_`,
+        );
+      } else if (h2h.contraTotal > 0) {
+        linhas.push(
+          `  • Trocação (1v1): sem kills registradas nas demos ainda`,
         );
       }
       if (h2h.juntosTotal > 0) {
